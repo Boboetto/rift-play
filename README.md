@@ -37,7 +37,7 @@ Rift Play is a remote play client built specifically for that combination.
 | Software decoding | 1 thread | multithreaded (slice threads, no extra latency) |
 | Decode latency | default | low-delay mode, no frame reordering buffer |
 | CPU tuning | generic ARMv8 | tuned for Snapdragon 8 Gen 2 (Cortex‑X3/A715) |
-| PS button on handhelds | — | ✅ Select+Start combo · swipe-down touch bar |
+| PS button on handhelds | — | ✅ Select+Start combo · edge-swipe touch bar |
 | Home screen | list view | ✅ console-style launcher |
 | 120 Hz panels | FIFO or tearing | ✅ low-latency Mailbox presentation, no tearing |
 | OLED | — | ✅ true black theme · burn-in protection |
@@ -52,7 +52,9 @@ Rift Play is a remote play client built specifically for that combination.
 - [ ] Verified on RP6 + ArmadaOS (in progress)
 - [x] High quality upscaling: 720p stream → 1080p screen, 1080p → 4K over USB‑C/TV out
 - [x] New console-style home screen designed around the RP6 controls
-- [x] PS button: Select+Start combo and swipe-down touch quick bar
+- [x] PS button: Select+Start combo and edge-swipe touch quick bar (top or bottom, with Menu and Exit)
+- [x] 3D side-by-side for XR glasses (stereo depth for the virtual screen)
+- [ ] AI 2D-to-3D depth conversion (research)
 - [x] 120 Hz presentation tuning for the RP6 panel
 - [x] OLED true black and burn-in protection
 - [x] XR glasses mode with head tracking (VITURE, XREAL, Rokid, RayNeo)
@@ -63,12 +65,14 @@ Rift Play is a remote play client built specifically for that combination.
 Plug VITURE, XREAL, Rokid or RayNeo glasses into the USB-C port. With **XR Mode = Auto**, VITURE and XREAL glasses are recognized as soon as they're plugged in, in Game Mode too.
 Black is see-through on these glasses, so the game floats in front of you as a virtual screen. You can adjust its size and height.
 
-**VITURE head tracking is built in.** Rift Play reads the glasses' motion sensor directly over USB, so there's no driver or plugin to install. Full 3DoF: the screen stays fixed in space all the way around you (360°), stays level when you tilt your head, and follows the glasses' optics. Choose **Anchored** or **Smooth Follow**, and use **Recenter** in the swipe-down quick bar.
+**VITURE head tracking is built in.** Rift Play reads the glasses' motion sensor directly over USB, so there's no driver or plugin to install. Full 3DoF: the screen stays fixed in space all the way around you (360°), stays level when you tilt your head, and follows the glasses' optics. Choose **Anchored** or **Smooth Follow**, and use **Recenter** in the quick bar (swipe in from the top or bottom edge).
 The first time, Linux needs a udev rule so apps can read the sensor. *Settings → Display & XR* shows the one-line command, with a Copy button.
 Other brands can use [XRLinuxDriver](https://github.com/wheaney/XRLinuxDriver): Rift Play reads the head pose it publishes.
 
 The VITURE protocol code is based on the MIT-licensed reverse engineering in [mgschwan/viture_virtual_display](https://github.com/mgschwan/viture_virtual_display).
-PlayStation Remote Play streams up to 1080p 60 fps; on 120 Hz glasses or panels each frame is shown with lower lag.
+**3D side-by-side.** Switch the glasses to their 3D mode (3840x1080) and Rift Play renders the virtual screen for each eye with stereo parallax, so it floats at a real distance. Set it with **3D Depth** and **3D Distance**, or toggle it from the quick bar.
+
+PlayStation Remote Play streams up to 1080p 60 fps (the console doesn't offer 4K over Remote Play). The glasses show 1080p per eye, so the stream is used at full resolution; on 120 Hz glasses or panels each frame is shown with lower lag.
 
 ---
 

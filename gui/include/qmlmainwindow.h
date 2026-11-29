@@ -38,6 +38,7 @@ extern "C" {
 
 Q_DECLARE_LOGGING_CATEGORY(chiakiGui);
 
+class QMouseEvent;
 class Settings;
 class StreamSession;
 class QmlBackend;
@@ -323,6 +324,10 @@ private:
     bool keep_video = false;
     RenderBackend render_backend = RenderBackend::Vulkan;
     int grab_input = 0;
+    int rift_swipe_state = 0; // 0 idle, 1 tracking, 2 fired
+    qreal rift_swipe_start_y = 0;
+    bool riftMouseSwipe(QMouseEvent *e);
+    void riftCopyEyes(pl_tex fbo, const struct pl_frame &eye_frame);
     int dropped_frames = 0;
     bool is_window_adjustable = false;
     bool is_stream_window_adjustable = false;
@@ -334,6 +339,10 @@ private:
     std::atomic<float> xr_scale{1.0f};
     std::atomic<float> xr_offset{0.0f};
     std::atomic<int> xr_head_mode{0};
+    std::atomic<bool> xr_render_active{false};
+    std::atomic<float> xr_stereo_shift{0}; // per-eye parallax, fraction of the eye width
+    pl_tex rift_eye_tex = nullptr;          // one eye, copied into both halves in 3D SBS mode
+    bool rift_sbs_logged = false;
     RiftHeadTracker head_tracker;
     float head_follow_yaw = 0.0f;
     float head_follow_pitch = 0.0f;

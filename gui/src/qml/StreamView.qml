@@ -1305,7 +1305,7 @@ Item {
     }
 
     // ---------- Rift Play: touch quick bar ----------
-    // Swipe down from the top edge of the screen while streaming to get the
+    // Swipe in from the top or bottom edge of the screen while streaming to get the
     // buttons a handheld lacks (PS, Create, Options, touchpad click).
     Item {
         id: quickBar
@@ -1400,9 +1400,13 @@ Item {
                     QuickButton { id: qbCreate; label: "\u25A4"; caption: qsTr("Create"); onTriggered: quickBar.tap(8192, false); KeyNavigation.left: qbPs; KeyNavigation.right: qbOptions }
                     QuickButton { id: qbOptions; label: "\u2261"; caption: qsTr("Options"); onTriggered: quickBar.tap(4096, false); KeyNavigation.left: qbCreate; KeyNavigation.right: qbTouch }
                     QuickButton { id: qbTouch; label: "\u25AD"; caption: qsTr("Touchpad"); onTriggered: quickBar.tap(16384, false); KeyNavigation.left: qbOptions; KeyNavigation.right: qbQuality }
-                    QuickButton { id: qbQuality; label: "HD"; caption: qsTr("Picture"); onTriggered: quickBar.cycleQuality(); KeyNavigation.left: qbTouch; KeyNavigation.right: qbRecenter.visible ? qbRecenter : qbClose }
-                    QuickButton { id: qbRecenter; visible: Chiaki.window.xrActive; label: "\u25CE"; caption: qsTr("Recenter"); KeyNavigation.left: qbQuality; KeyNavigation.right: qbClose; onTriggered: { Chiaki.window.recenterXr(); quickBar.hide(); } }
-                    QuickButton { id: qbClose; label: "\u2715"; caption: qsTr("Close"); KeyNavigation.left: qbRecenter.visible ? qbRecenter : qbQuality; onTriggered: quickBar.hide() }
+                    QuickButton { id: qbQuality; label: "HD"; caption: qsTr("Picture"); onTriggered: quickBar.cycleQuality(); KeyNavigation.left: qbTouch; KeyNavigation.right: qbRecenter.visible ? qbRecenter : qbStereo }
+                    QuickButton { id: qbRecenter; visible: Chiaki.window.xrActive; label: "\u25CE"; caption: qsTr("Recenter"); KeyNavigation.left: qbQuality; KeyNavigation.right: qbStereo; onTriggered: { Chiaki.window.recenterXr(); quickBar.hide(); } }
+                    QuickButton { id: qbStereo; label: "3D"; caption: Chiaki.settings.xrStereo ? qsTr("3D on") : qsTr("3D off"); KeyNavigation.left: qbRecenter.visible ? qbRecenter : qbQuality; KeyNavigation.right: qbMenu
+                        onTriggered: { Chiaki.settings.xrStereo = !Chiaki.settings.xrStereo; Chiaki.window.refreshXrState(); qbToast.show(Chiaki.settings.xrStereo ? qsTr("3D depth on: switch the glasses to 3D mode") : qsTr("3D depth off")); autoClose.restart(); } }
+                    QuickButton { id: qbMenu; label: "\u2630"; caption: qsTr("Menu"); KeyNavigation.left: qbStereo; KeyNavigation.right: qbExit; onTriggered: { quickBar.hide(); Chiaki.window.menuRequested(); } }
+                    QuickButton { id: qbExit; label: "\u23FB"; caption: qsTr("Exit"); KeyNavigation.left: qbMenu; KeyNavigation.right: qbClose; onTriggered: { quickBar.hide(); Chiaki.stopSession(false); } }
+                    QuickButton { id: qbClose; label: "\u2715"; caption: qsTr("Close"); KeyNavigation.left: qbExit; onTriggered: quickBar.hide() }
                 }
             }
         }

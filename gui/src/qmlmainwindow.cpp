@@ -2623,6 +2623,8 @@ QmlMainWindow::~QmlMainWindow()
         pl_unmap_avframe(gpu, &direct_frame);
         if (quick_tex)
             pl_tex_destroy(gpu, &quick_tex);
+        if (rift_eye_tex)
+            pl_tex_destroy(gpu, &rift_eye_tex);
         for (auto &tex : placebo_tex)
             pl_tex_destroy(gpu, &tex);
         if (render_backend == RenderBackend::Vulkan && quick_sem)
@@ -5403,13 +5405,17 @@ void QmlMainWindow::refreshXrState()
     if (head_mode && xr_head_mode.load() != head_mode)
         head_tracker.recenter();
     xr_head_mode.store(head_mode);
+    xr_render_active.store(active);
+    const float new_shift = settings->GetXrStereo() ? qBound(0, settings->GetXrStereoDepth(), 100) / 100.0f * 0.025f : 0.0f;
+    const bool stereo_changed = new_shift != xr_stereo_shift.load();
+    xr_stereo_shift.store(new_shift);
     const bool state_changed = active != xr_active;
     if (state_changed) {
         xr_active = active;
         qCInfo(chiakiGui) << "XR glasses mode" << (active ? "on" : "off");
         emit xrActiveChanged();
     }
-    if (geometry_changed || state_changed)
+    if (geometry_changed || state_changed || stereo_changed)
         update();
 }
 
@@ -7566,6 +7572,33 @@ void QmlMainWindow::render()
         return;
     }
 
+    // Rift Play 3D side-by-side: when the glasses run in their 3840x1080 3D
+    // mode, render one eye (head tracking, virtual screen, overlays) into an
+    // eye-sized texture and copy it into both halves with a parallax shift,
+    // so the screen floats at a distance with real stereo depth.
+    pl_tex rift_sbs_fbo = nullptr;
+    if (hint_frame && xr_render_active.load(std::memory_order_relaxed) && sw_frame.fbo) {
+        const int fw = sw_frame.fbo->params.w, fh = sw_frame.fbo->params.h;
+        if (fh > 0 && fw >= fh * 3) {
+            struct pl_tex_params eye_params = {};
+            eye_params.w = fw / 2;
+            eye_params.h = fh;
+            eye_params.format = sw_frame.fbo->params.format;
+            eye_params.renderable = true;
+            eye_params.sampleable = true;
+            eye_params.blit_src = true;
+            if (pl_tex_recreate(placeboGpu(), &rift_eye_tex, &eye_params)) {
+                rift_sbs_fbo = sw_frame.fbo;
+                target_frame.planes[0].texture = rift_eye_tex;
+                target_frame.crop = {0, 0, float(fw / 2), float(fh)};
+                overlay_part.dst = {0, 0, float(fw / 2), float(fh)};
+                if (!rift_sbs_logged) {
+                    rift_sbs_logged = true;
+                    qCInfo(chiakiGui) << "XR 3D side-by-side output" << fw << "x" << fh;
+                }
+            }
+        }
+    }
     const pl_rect2df rift_full_target = target_frame.crop;
     bool rift_xr_hidden = false;
     struct pl_distort_params rift_distort = {};
@@ -7792,6 +7825,8 @@ void QmlMainWindow::render()
         schedulePostSwapchainRecreateRefresh();
         return;
     }
+    if (rift_sbs_fbo)
+        riftCopyEyes(rift_sbs_fbo, target_frame);
     {
         const qint64 render_after_us = static_cast<qint64>(chiaki_time_now_monotonic_us());
         if (render_after_us >= render_call_begin_us) {
@@ -7869,6 +7904,83 @@ bool QmlMainWindow::nvidiaCard() const
     return nvidia_card;
 }
 
+// Rift Play: under gamescope (Steam Game Mode) the touchscreen often arrives
+// as a plain mouse instead of touch events, so the edge swipe (top or bottom) for the
+// quick bar is detected here as well.
+// Copy the rendered eye into both halves of the side-by-side swapchain image.
+// The left eye view moves left and the right eye view moves right (uncrossed
+// parallax), which places the whole scene behind the glasses' focal plane.
+void QmlMainWindow::riftCopyEyes(pl_tex fbo, const struct pl_frame &eye_frame)
+{
+    pl_gpu gpu = placeboGpu();
+    const int ew = rift_eye_tex->params.w, h = rift_eye_tex->params.h;
+    const int d = qBound(0, int(lroundf(xr_stereo_shift.load(std::memory_order_relaxed) * ew)), ew / 4);
+    const bool blit = fbo->params.blit_dst && rift_eye_tex->params.blit_src;
+    if (blit) {
+        const float black[4] = {0, 0, 0, 1};
+        pl_tex_clear(gpu, fbo, black);
+    }
+    for (int eye = 0; eye < 2; eye++) {
+        // src columns [sx0, sx1) of the eye go to columns [dx0, dx0 + width) of the fbo
+        const int shift = eye == 0 ? -d : d;
+        const int sx0 = qMax(0, -shift), sx1 = qMin(ew, ew - shift);
+        const int dx0 = eye * ew + sx0 + shift;
+        if (blit) {
+            struct pl_tex_blit_params bp = {};
+            bp.src = rift_eye_tex;
+            bp.dst = fbo;
+            bp.src_rc = {sx0, 0, 0, sx1, h, 1};
+            bp.dst_rc = {dx0, 0, 0, dx0 + (sx1 - sx0), h, 1};
+            bp.sample_mode = PL_TEX_SAMPLE_NEAREST;
+            pl_tex_blit(gpu, &bp);
+        } else {
+            // no blit support on the swapchain: 1:1 copy through the renderer
+            struct pl_frame src = eye_frame;
+            src.num_overlays = 0;
+            src.crop = {float(sx0), 0, float(sx1), float(h)};
+            struct pl_frame dst = eye_frame;
+            dst.planes[0].texture = fbo;
+            dst.num_overlays = 0;
+            dst.crop = {float(dx0), 0, float(dx0 + (sx1 - sx0)), float(h)};
+            struct pl_render_params rp = pl_render_fast_params;
+            rp.border = eye == 0 ? PL_CLEAR_COLOR : PL_CLEAR_SKIP;
+            pl_render_image(placebo_renderer, &src, &dst, &rp);
+        }
+    }
+}
+
+bool QmlMainWindow::riftMouseSwipe(QMouseEvent *e)
+{
+    if (!settings->GetTouchQuickBarEnabled() || height() <= 0 || width() <= 0)
+        return false;
+    const qreal nx = e->scenePosition().x() / width();
+    const qreal ny = e->scenePosition().y() / height();
+    switch (e->type()) {
+    case QEvent::MouseButtonPress:
+        if (e->button() == Qt::LeftButton && (ny <= 0.08 || ny >= 0.92) && nx >= 0.10 && nx <= 0.90) {
+            rift_swipe_start_y = ny <= 0.08 ? ny : -ny;
+            rift_swipe_state = 1;
+            return true;
+        }
+        rift_swipe_state = 0;
+        return false;
+    case QEvent::MouseMove:
+        if (rift_swipe_state == 1 && (rift_swipe_start_y >= 0 ? ny - rift_swipe_start_y : -rift_swipe_start_y - ny) >= 0.08) {
+            rift_swipe_state = 2;
+            emit session->QuickBarRequested();
+        }
+        return rift_swipe_state != 0;
+    case QEvent::MouseButtonRelease:
+        if (rift_swipe_state != 0) {
+            rift_swipe_state = 0;
+            return true;
+        }
+        return false;
+    default:
+        return false;
+    }
+}
+
 bool QmlMainWindow::event(QEvent *event)
 {
     switch (event->type()) {
@@ -7876,6 +7988,8 @@ bool QmlMainWindow::event(QEvent *event)
     case QEvent::MouseButtonPress:
     case QEvent::MouseButtonRelease:
         if (static_cast<QMouseEvent*>(event)->source() != Qt::MouseEventNotSynthesized)
+            return true;
+        if (session && !grab_input && riftMouseSwipe(static_cast<QMouseEvent*>(event)))
             return true;
         if (session && !grab_input) {
             if (event->type() == QEvent::MouseMove)

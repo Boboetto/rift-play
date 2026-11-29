@@ -1034,15 +1034,19 @@ void StreamSession::HandleTouchEvent(QTouchEvent *event, qreal width, qreal heig
 				// Rift Play: swipe down from the top edge opens the quick bar (not sent to the touchpad)
 				if(quick_bar_consumed_ids.contains(id))
 					break;
+				// swipe in from the top or the bottom edge (stored start y; a swipe
+				// from the bottom is kept negative so one test covers both)
 				if(touch_quick_bar_enabled && touchPoint.state() == QEventPoint::State::Pressed
-					&& norm_y <= 0.05 && norm_x >= 0.15 && norm_x <= 0.85)
+					&& (norm_y <= 0.08 || norm_y >= 0.92) && norm_x >= 0.10 && norm_x <= 0.90)
 				{
-					quick_bar_swipes.insert(id, norm_y);
+					quick_bar_swipes.insert(id, norm_y <= 0.08 ? norm_y : -norm_y);
 					break;
 				}
 				if(quick_bar_swipes.contains(id))
 				{
-					if(norm_y - quick_bar_swipes.value(id) >= 0.10)
+					const float start = quick_bar_swipes.value(id);
+					const float travel = start >= 0 ? norm_y - start : -start - norm_y;
+					if(travel >= 0.08)
 					{
 						quick_bar_swipes.remove(id);
 						quick_bar_consumed_ids.insert(id);

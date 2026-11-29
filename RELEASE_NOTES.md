@@ -1,4 +1,17 @@
-## Rift Play v0.4.2
+## Rift Play v0.4.3
+
+**Quick bar that actually opens**
+- Swipe in from the **top or the bottom** edge of the screen while streaming. It now also works when gamescope (Game Mode) delivers the touchscreen as a mouse, the most likely reason the swipe did nothing before. The starting area is larger too.
+- New **Menu** button (the full stream menu) and **Exit** button (ends the stream) in the quick bar.
+- No controller shortcut is involved, so nothing you press in a game can open it by accident.
+
+**3D side-by-side for XR glasses**
+- Switch the glasses to 3D mode (3840x1080) and the virtual screen gets real stereo depth: each eye gets its own view at full 1080p, with parallax that places the screen at a distance. Head tracking works the same way.
+- *Settings → Display & XR*: **3D Depth** and **3D Distance**. There's also a **3D** button in the quick bar.
+
+Note: PlayStation Remote Play streams at up to 1080p 60 fps. 4K isn't offered by the console over Remote Play.
+
+## Rift Play v0.4.2 (included)
 
 **Full 3DoF head tracking for XR glasses**
 - **360° anchoring**: the screen stays at its place in space all the way around you. When you look away it leaves your view, and when you turn back it reappears exactly where you left it. Before, it got stuck at the edge of the view.

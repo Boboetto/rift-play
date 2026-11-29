@@ -3357,6 +3357,44 @@ DialogView {
                             }
                         }
 
+                        SettingRow {
+                            title: qsTr("3D Depth")
+                            description: qsTr("When the glasses are switched to 3D side-by-side (3840x1080), the screen gets real stereo depth and floats further away. Use the glasses' own 3D toggle.")
+                            C.CheckBox {
+                                checked: Chiaki.settings.xrStereo
+                                onToggled: {
+                                    Chiaki.settings.xrStereo = checked;
+                                    Chiaki.window.refreshXrState();
+                                }
+                            }
+                        }
+
+                        SettingRow {
+                            title: qsTr("3D Distance")
+                            description: qsTr("How far behind the glasses the screen floats in 3D mode.")
+                            RowLayout {
+                                spacing: 12
+                                C.Slider {
+                                    id: xrDepthSlider
+                                    Layout.preferredWidth: 260
+                                    from: 0
+                                    to: 100
+                                    stepSize: 5
+                                    enabled: Chiaki.settings.xrStereo
+                                    value: Chiaki.settings.xrStereoDepth
+                                    onMoved: {
+                                        Chiaki.settings.xrStereoDepth = value;
+                                        Chiaki.window.refreshXrState();
+                                    }
+                                }
+                                Label {
+                                    Layout.preferredWidth: 56
+                                    text: Math.round(xrDepthSlider.value)
+                                    color: "white"
+                                }
+                            }
+                        }
+
                         SectionTitle { text: qsTr("PS Button & Touch") }
 
                         SettingRow {
@@ -3372,7 +3410,7 @@ DialogView {
 
                         SettingRow {
                             title: qsTr("Touch Quick Bar")
-                            description: qsTr("Swipe down from the top of the screen while streaming for PS, Create, Options, Touchpad and Picture.")
+                            description: qsTr("Swipe in from the top or bottom edge while streaming for PS, Create, Options, Touchpad, Picture, Menu and Exit. Never triggered by game buttons.")
                             C.CheckBox {
                                 checked: Chiaki.settings.touchQuickBarEnabled
                                 onToggled: Chiaki.settings.touchQuickBarEnabled = checked

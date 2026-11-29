@@ -486,6 +486,11 @@ class Settings : public QObject
 		// head tracking via XRLinuxDriver: 0 = off, 1 = anchored in space, 2 = smooth follow
 		int GetXrHeadTracking() const          { return settings.value("settings/xr_head_tracking", 1).toInt(); }
 		void SetXrHeadTracking(int mode)       { settings.setValue("settings/xr_head_tracking", mode); }
+		// 3D side-by-side (glasses in 3840x1080 mode): stereo depth for the virtual screen
+		bool GetXrStereo() const               { return settings.value("settings/xr_stereo", true).toBool(); }
+		void SetXrStereo(bool on)              { settings.setValue("settings/xr_stereo", on); }
+		int GetXrStereoDepth() const           { return settings.value("settings/xr_stereo_depth", 40).toInt(); }
+		void SetXrStereoDepth(int depth)       { settings.setValue("settings/xr_stereo_depth", depth); }
 		bool GetAnimatedBackground() const;
 		void SetAnimatedBackground(bool enabled);
 		bool GetTouchQuickBarEnabled() const;

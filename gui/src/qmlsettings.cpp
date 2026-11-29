@@ -2298,3 +2298,25 @@ void QmlSettings::setXrHeadTracking(int value)
     settings->SetXrHeadTracking(value);
     emit xrHeadTrackingChanged();
 }
+
+bool QmlSettings::xrStereo() const
+{
+    return settings->GetXrStereo();
+}
+
+void QmlSettings::setXrStereo(bool value)
+{
+    settings->SetXrStereo(value);
+    emit xrStereoChanged();
+}
+
+int QmlSettings::xrStereoDepth() const
+{
+    return settings->GetXrStereoDepth();
+}
+
+void QmlSettings::setXrStereoDepth(int value)
+{
+    settings->SetXrStereoDepth(value);
+    emit xrStereoDepthChanged();
+}

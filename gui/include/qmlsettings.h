@@ -100,6 +100,8 @@ class QmlSettings : public QObject
     Q_PROPERTY(int xrScreenSize READ xrScreenSize WRITE setXrScreenSize NOTIFY xrScreenSizeChanged)
     Q_PROPERTY(int xrScreenOffset READ xrScreenOffset WRITE setXrScreenOffset NOTIFY xrScreenOffsetChanged)
     Q_PROPERTY(int xrHeadTracking READ xrHeadTracking WRITE setXrHeadTracking NOTIFY xrHeadTrackingChanged)
+    Q_PROPERTY(bool xrStereo READ xrStereo WRITE setXrStereo NOTIFY xrStereoChanged)
+    Q_PROPERTY(int xrStereoDepth READ xrStereoDepth WRITE setXrStereoDepth NOTIFY xrStereoDepthChanged)
     Q_PROPERTY(bool animatedBackground READ animatedBackground WRITE setAnimatedBackground NOTIFY animatedBackgroundChanged)
     Q_PROPERTY(bool touchQuickBarEnabled READ touchQuickBarEnabled WRITE setTouchQuickBarEnabled NOTIFY touchQuickBarEnabledChanged)
     Q_PROPERTY(uint streamMenuShortcut1 READ streamMenuShortcut1 WRITE setStreamMenuShortcut1 NOTIFY streamMenuShortcut1Changed)
@@ -602,6 +604,10 @@ public:
     void setXrScreenOffset(int value);
     int xrHeadTracking() const;
     void setXrHeadTracking(int value);
+    bool xrStereo() const;
+    void setXrStereo(bool value);
+    int xrStereoDepth() const;
+    void setXrStereoDepth(int value);
     Q_INVOKABLE QString displayInfo() const;
     Q_INVOKABLE int displayRefreshRate() const;
     Q_INVOKABLE bool xrGlassesDetected() const;
@@ -740,6 +746,8 @@ signals:
     void xrScreenSizeChanged();
     void xrScreenOffsetChanged();
     void xrHeadTrackingChanged();
+    void xrStereoChanged();
+    void xrStereoDepthChanged();
     void streamMenuShortcut1Changed();
     void streamMenuShortcut2Changed();
     void streamMenuShortcut3Changed();
