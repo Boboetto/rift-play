@@ -152,6 +152,8 @@ public:
     Q_INVOKABLE void refreshXrState();
     Q_INVOKABLE void recenterXr() { head_tracker.recenter(); }
     Q_INVOKABLE bool xrHeadTrackingConnected() const { return head_tracker.connected(); }
+    Q_INVOKABLE bool xrHeadTrackingNeedsPermission() const;
+    Q_INVOKABLE bool xrGlassesOnUsb() const;
     bool xrActive() const { return xr_active; }
     Q_INVOKABLE void releaseInput();
     Q_INVOKABLE void requestOverlayUpdate();

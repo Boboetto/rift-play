@@ -49,6 +49,7 @@ extern "C" {
 #include <QQuickRenderControl>
 #include <QQuickGraphicsDevice>
 #include <QTimer>
+#include "riftviture.h"
 #include <QWaitCondition>
 #include <QProcess>
 #include <QProcessEnvironment>
@@ -5158,6 +5159,11 @@ renderer_backend_ready:
 
     backend = new QmlBackend(settings, this);
     connect(this, &QWindow::screenChanged, this, [this](QScreen *) { refreshXrState(); });
+    // glasses can be plugged in at any time: re-check every few seconds (cheap sysfs scan)
+    auto *xr_poll = new QTimer(this);
+    xr_poll->setInterval(3000);
+    connect(xr_poll, &QTimer::timeout, this, [this]() { if (this->settings && this->settings->GetXrMode() == 1) refreshXrState(); });
+    xr_poll->start();
     connect(qGuiApp, &QGuiApplication::screenAdded, this, [this](QScreen *) { refreshXrState(); });
     connect(qGuiApp, &QGuiApplication::screenRemoved, this, [this](QScreen *) { QTimer::singleShot(0, this, [this]() { refreshXrState(); }); });
     stats_overlay_widget = new StatsOverlayWidget(this, backend);
@@ -5370,24 +5376,41 @@ static bool riftScreenIsXrGlasses(QScreen *screen)
     return false;
 }
 
+bool QmlMainWindow::xrHeadTrackingNeedsPermission() const
+{
+    return RiftViture::needsUdevRule();
+}
+
+bool QmlMainWindow::xrGlassesOnUsb() const
+{
+    return RiftViture::glassesPresent();
+}
+
 void QmlMainWindow::refreshXrState()
 {
     if (!settings)
         return;
     const int mode = settings->GetXrMode();
-    const bool active = mode == 2 || (mode == 1 && riftScreenIsXrGlasses(screen()));
-    xr_scale.store(active ? qBound(0.4f, settings->GetXrScreenSize() / 100.0f, 1.0f) : 1.0f);
-    xr_offset.store(active ? qBound(-0.3f, settings->GetXrScreenOffset() / 100.0f, 0.3f) : 0.0f);
+    // Auto: known glasses as the display, or VITURE / XREAL glasses on USB
+    // (works in Game Mode too, where gamescope hides the real display name)
+    const bool active = mode == 2 || (mode == 1 && (riftScreenIsXrGlasses(screen()) || RiftViture::glassesPresent()));
+    const float new_scale = active ? qBound(0.4f, settings->GetXrScreenSize() / 100.0f, 1.0f) : 1.0f;
+    const float new_offset = active ? qBound(-0.3f, settings->GetXrScreenOffset() / 100.0f, 0.3f) : 0.0f;
+    const bool geometry_changed = new_scale != xr_scale.load() || new_offset != xr_offset.load();
+    xr_scale.store(new_scale);
+    xr_offset.store(new_offset);
     const int head_mode = active ? settings->GetXrHeadTracking() : 0;
     if (head_mode && xr_head_mode.load() != head_mode)
         head_tracker.recenter();
     xr_head_mode.store(head_mode);
-    if (active != xr_active) {
+    const bool state_changed = active != xr_active;
+    if (state_changed) {
         xr_active = active;
         qCInfo(chiakiGui) << "XR glasses mode" << (active ? "on" : "off");
         emit xrActiveChanged();
     }
-    update();
+    if (geometry_changed || state_changed)
+        update();
 }
 
 void QmlMainWindow::drainRenderThread()

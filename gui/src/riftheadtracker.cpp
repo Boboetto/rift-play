@@ -1,4 +1,5 @@
 #include "riftheadtracker.h"
+#include "riftviture.h"
 
 #include <QDateTime>
 #include <QLoggingCategory>
@@ -146,21 +147,22 @@ bool RiftHeadTracker::readQuaternion(float q[4])
     return false;
 }
 
-bool RiftHeadTracker::poll(float &yaw, float &pitch)
+bool RiftHeadTracker::needsPermission() const
+{
+    return viture && viture->permissionDenied();
+}
+
+// XRLinuxDriver sources (Breezy Desktop / Breezy Gaming IPC)
+bool RiftHeadTracker::readDriver(float &cur_yaw, float &cur_pitch)
 {
     const int64_t now = nowMs();
     if (!bd_map && !sombrero) {
-        if (now < next_open_attempt_ms) {
-            is_connected.store(false);
+        if (now < next_open_attempt_ms)
             return false;
-        }
         next_open_attempt_ms = now + 2000;
-        if (!openBreezyDesktop() && !openSombrero()) {
-            is_connected.store(false);
+        if (!openBreezyDesktop() && !openSombrero())
             return false;
-        }
         last_change_ms = now;
-        have_origin = false;
     }
 
     float q[4];
@@ -170,16 +172,40 @@ bool RiftHeadTracker::poll(float &yaw, float &pitch)
             closeAll();
             next_open_attempt_ms = now + 2000;
         }
-        is_connected.store(false);
         return false;
     }
-    is_connected.store(true);
 
     // quaternion x, y, z, w in NWU (x forward, y left, z up)
     const float x = q[0], y = q[1], z = q[2], w = q[3];
-    const float cur_yaw = std::atan2(2.0f * (w * z + x * y), 1.0f - 2.0f * (y * y + z * z));
+    cur_yaw = std::atan2(2.0f * (w * z + x * y), 1.0f - 2.0f * (y * y + z * z));
     const float sinp = std::clamp(2.0f * (w * y - z * x), -1.0f, 1.0f);
-    const float cur_pitch = -std::asin(sinp); // NWU: positive rotation about y tilts down
+    cur_pitch = -std::asin(sinp); // NWU: positive rotation about y tilts down
+    return true;
+}
+
+bool RiftHeadTracker::poll(float &yaw, float &pitch)
+{
+    // native VITURE first: lowest latency, nothing to install
+    if (!viture)
+        viture = std::make_unique<RiftViture>();
+
+    float cur_yaw = 0.0f, cur_pitch = 0.0f;
+    float roll_deg, pitch_deg, yaw_deg;
+    bool ok = false;
+    if (viture->read(roll_deg, pitch_deg, yaw_deg)) {
+        // VITURE reports fused euler angles in degrees
+        cur_yaw = yaw_deg * float(M_PI) / 180.0f;
+        cur_pitch = -pitch_deg * float(M_PI) / 180.0f;
+        ok = true;
+    } else {
+        ok = readDriver(cur_yaw, cur_pitch);
+    }
+    if (!ok) {
+        if (is_connected.exchange(false))
+            have_origin = false;
+        return false;
+    }
+    is_connected.store(true);
 
     if (recenter_requested.exchange(false) || !have_origin) {
         origin_yaw = cur_yaw;

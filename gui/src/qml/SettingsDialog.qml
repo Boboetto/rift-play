@@ -3085,8 +3085,12 @@ DialogView {
                 property int refreshRate: Chiaki.settings.displayRefreshRate()
                 property bool xrDetected: Chiaki.settings.xrGlassesDetected()
                 property bool headTracking: false
+                property bool glassesOnUsb: false
+                property bool needsPermission: false
                 function refreshDisplay() {
                     headTracking = Chiaki.window.xrHeadTrackingConnected();
+                    glassesOnUsb = Chiaki.window.xrGlassesOnUsb();
+                    needsPermission = glassesOnUsb && Chiaki.window.xrHeadTrackingNeedsPermission();
                     displayInfo = Chiaki.settings.displayInfo();
                     refreshRate = Chiaki.settings.displayRefreshRate();
                     xrDetected = Chiaki.settings.xrGlassesDetected();
@@ -3206,30 +3210,68 @@ DialogView {
 
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: xrStatus.implicitHeight + 28
+                            Layout.preferredHeight: xrStatusCol.implicitHeight + 28
                             radius: 18
-                            color: "#148a6cff"
-                            border.color: "#448a6cff"
-                            Label {
-                                id: xrStatus
+                            color: riftPage.needsPermission ? "#1affb347" : "#148a6cff"
+                            border.color: riftPage.needsPermission ? "#66ffb347" : "#448a6cff"
+                            ColumnLayout {
+                                id: xrStatusCol
                                 anchors {
                                     fill: parent
                                     margins: 14
                                 }
-                                wrapMode: Text.WordWrap
-                                font.pixelSize: 14
-                                color: "#d6d3e6"
-                                text: (Chiaki.window.xrActive
-                                        ? qsTr("XR mode is on.")
-                                        : riftPage.xrDetected ? qsTr("XR glasses connected.") : qsTr("No XR glasses detected."))
-                                    + " " + (riftPage.headTracking ? qsTr("Head tracking connected.") : qsTr("Head tracking not connected."))
-                                    + "\n" + qsTr("Connect VITURE, XREAL, Rokid or RayNeo glasses to the USB-C port. Black is see-through on the glasses, so the game floats in front of you. To anchor the screen in space, install XRLinuxDriver (used by Breezy) on the device: Rift Play reads its head tracking directly.")
+                                spacing: 8
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    font.pixelSize: 16
+                                    font.weight: Font.DemiBold
+                                    color: "white"
+                                    text: riftPage.headTracking ? qsTr("Glasses connected \u2022 head tracking active")
+                                        : riftPage.needsPermission ? qsTr("VITURE glasses found \u2022 one-time setup needed")
+                                        : riftPage.glassesOnUsb ? qsTr("Glasses connected")
+                                        : riftPage.xrDetected ? qsTr("XR glasses display detected")
+                                        : qsTr("No XR glasses connected")
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    font.pixelSize: 14
+                                    color: "#d6d3e6"
+                                    text: riftPage.needsPermission
+                                        ? qsTr("Linux doesn't let apps read the glasses' motion sensor by default. Run this once in Konsole (Desktop Mode), then unplug and replug the glasses:")
+                                        : qsTr("Plug VITURE, XREAL, Rokid or RayNeo glasses into the USB-C port. Black is see-through on the glasses, so the game floats in front of you. VITURE head tracking is built in, nothing else to install. Other brands can use XRLinuxDriver.")
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    visible: riftPage.needsPermission
+                                    spacing: 10
+                                    TextField {
+                                        id: udevCommand
+                                        Layout.fillWidth: true
+                                        readOnly: true
+                                        selectByMouse: true
+                                        font.family: "monospace"
+                                        font.pixelSize: 12
+                                        text: "echo 'SUBSYSTEM==\"hidraw\", ATTRS{idVendor}==\"35ca\", TAG+=\"uaccess\"' | sudo tee /etc/udev/rules.d/70-riftplay-viture.rules && sudo udevadm control --reload-rules && sudo udevadm trigger"
+                                    }
+                                    C.Button {
+                                        text: qsTr("Copy")
+                                        onClicked: {
+                                            udevCommand.selectAll();
+                                            udevCommand.copy();
+                                            udevCommand.deselect();
+                                            text = qsTr("Copied");
+                                        }
+                                        Keys.onReturnPressed: clicked()
+                                    }
+                                }
                             }
                         }
 
                         SettingRow {
                             title: qsTr("XR Mode")
-                            description: qsTr("Auto turns on when known glasses are the active display. In Game Mode the glasses can't be recognized, so choose Always.")
+                            description: qsTr("Auto turns on as soon as VITURE or XREAL glasses are plugged in, in Game Mode too. Choose Always for other brands.")
                             C.ComboBox {
                                 Layout.preferredWidth: 330
                                 model: [qsTr("Off"), qsTr("Auto"), qsTr("Always")]

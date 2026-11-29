@@ -24,6 +24,8 @@ set(SOURCE_FILES
 	src/riftupdater.cpp
 	include/riftheadtracker.h
 	src/riftheadtracker.cpp
+	include/riftviture.h
+	src/riftviture.cpp
 	include/exception.h
 	src/main.cpp
 	include/discoverymanager.h

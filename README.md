@@ -41,7 +41,7 @@ Rift Play is a remote play client built specifically for that combination.
 | Home screen | list view | ✅ console-style launcher |
 | 120 Hz panels | FIFO or tearing | ✅ low-latency Mailbox presentation, no tearing |
 | OLED | — | ✅ true black theme · burn-in protection |
-| XR glasses | — | ✅ floating virtual screen · head tracking (anchored / smooth follow) via XRLinuxDriver |
+| XR glasses | — | ✅ floating virtual screen · built-in VITURE head tracking (anchored / smooth follow) |
 | Settings | tab bar | ✅ sidebar sections, console-style |
 | Installs alongside the Flathub version | — | ✅ separate app ID |
 
@@ -60,11 +60,14 @@ Rift Play is a remote play client built specifically for that combination.
 
 ### XR glasses
 
-Plug VITURE, XREAL, Rokid or RayNeo glasses into the USB-C port and set **Settings → Display & XR → XR Mode** to *Always* (in Game Mode) or *Auto* (desktop).
-Black is see-through on these glasses, so the game floats in front of you as a virtual screen; size and height are adjustable.
+Plug VITURE, XREAL, Rokid or RayNeo glasses into the USB-C port. With **XR Mode = Auto**, VITURE and XREAL glasses are recognized as soon as they're plugged in, in Game Mode too.
+Black is see-through on these glasses, so the game floats in front of you as a virtual screen. You can adjust its size and height.
 
-To anchor the screen in space, install [XRLinuxDriver](https://github.com/wheaney/XRLinuxDriver) on the device (it supports aarch64).
-Rift Play reads the head pose it publishes (Breezy Gaming / Breezy Desktop IPC), so no extra plugin is needed. Choose **Anchored** or **Smooth Follow**, and use **Recenter** in the swipe-down quick bar.
+**VITURE head tracking is built in.** Rift Play reads the glasses' motion sensor directly over USB, so there's no driver or plugin to install. Choose **Anchored** (the screen stays fixed in space) or **Smooth Follow**, and use **Recenter** in the swipe-down quick bar.
+The first time, Linux needs a udev rule so apps can read the sensor. *Settings → Display & XR* shows the one-line command, with a Copy button.
+Other brands can use [XRLinuxDriver](https://github.com/wheaney/XRLinuxDriver): Rift Play reads the head pose it publishes.
+
+The VITURE protocol code is based on the MIT-licensed reverse engineering in [mgschwan/viture_virtual_display](https://github.com/mgschwan/viture_virtual_display).
 PlayStation Remote Play streams up to 1080p 60 fps; on 120 Hz glasses or panels each frame is shown with lower lag.
 
 ---

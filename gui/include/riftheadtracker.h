@@ -3,6 +3,9 @@
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
+
+class RiftViture;
 
 // Rift Play: reads head orientation published by XRLinuxDriver (the open source
 // driver behind Breezy Desktop / Breezy Gaming, supports VITURE, XREAL, Rokid,
@@ -10,6 +13,7 @@
 // stream can be anchored in space on XR glasses.
 //
 // Sources, in order:
+//   0. native VITURE over /dev/hidraw (RiftViture), no driver needed
 //   1. /dev/shm/breezy_desktop_imu (Breezy Desktop data layout v5)
 //   2. SysV shared memory keyed on /tmp/shader_runtime_pose_orientation
 //      (the Breezy Gaming / Vulkan layer IPC, 16 floats)
@@ -25,9 +29,13 @@ public:
     bool poll(float &yaw, float &pitch);
     void recenter() { recenter_requested.store(true); }
     bool connected() const { return is_connected.load(); }
+    // native VITURE glasses found but /dev/hidraw needs a udev rule
+    bool needsPermission() const;
 
 private:
     bool readQuaternion(float q[4]);
+    bool readDriver(float &yaw, float &pitch);
+    std::unique_ptr<RiftViture> viture;
     bool openBreezyDesktop();
     bool openSombrero();
     void closeAll();
