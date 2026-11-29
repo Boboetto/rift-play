@@ -153,7 +153,7 @@ bool RiftHeadTracker::needsPermission() const
 }
 
 // XRLinuxDriver sources (Breezy Desktop / Breezy Gaming IPC)
-bool RiftHeadTracker::readDriver(float &cur_yaw, float &cur_pitch)
+bool RiftHeadTracker::readDriver(float &cur_yaw, float &cur_pitch, float &cur_roll)
 {
     const int64_t now = nowMs();
     if (!bd_map && !sombrero) {
@@ -180,25 +180,28 @@ bool RiftHeadTracker::readDriver(float &cur_yaw, float &cur_pitch)
     cur_yaw = std::atan2(2.0f * (w * z + x * y), 1.0f - 2.0f * (y * y + z * z));
     const float sinp = std::clamp(2.0f * (w * y - z * x), -1.0f, 1.0f);
     cur_pitch = -std::asin(sinp); // NWU: positive rotation about y tilts down
+    // positive rotation about x (forward) lifts the left side: right ear down
+    cur_roll = std::atan2(2.0f * (w * x + y * z), 1.0f - 2.0f * (x * x + y * y));
     return true;
 }
 
-bool RiftHeadTracker::poll(float &yaw, float &pitch)
+bool RiftHeadTracker::poll(float &yaw, float &pitch, float &roll)
 {
     // native VITURE first: lowest latency, nothing to install
     if (!viture)
         viture = std::make_unique<RiftViture>();
 
-    float cur_yaw = 0.0f, cur_pitch = 0.0f;
+    float cur_yaw = 0.0f, cur_pitch = 0.0f, cur_roll = 0.0f;
     float roll_deg, pitch_deg, yaw_deg;
     bool ok = false;
     if (viture->read(roll_deg, pitch_deg, yaw_deg)) {
         // VITURE reports fused euler angles in degrees
         cur_yaw = yaw_deg * float(M_PI) / 180.0f;
         cur_pitch = -pitch_deg * float(M_PI) / 180.0f;
+        cur_roll = roll_deg * float(M_PI) / 180.0f;
         ok = true;
     } else {
-        ok = readDriver(cur_yaw, cur_pitch);
+        ok = readDriver(cur_yaw, cur_pitch, cur_roll);
     }
     if (!ok) {
         if (is_connected.exchange(false))
@@ -210,9 +213,11 @@ bool RiftHeadTracker::poll(float &yaw, float &pitch)
     if (recenter_requested.exchange(false) || !have_origin) {
         origin_yaw = cur_yaw;
         origin_pitch = cur_pitch;
+        origin_roll = cur_roll;
         have_origin = true;
     }
     yaw = wrapAngle(cur_yaw - origin_yaw);
     pitch = cur_pitch - origin_pitch;
+    roll = wrapAngle(cur_roll - origin_roll);
     return true;
 }

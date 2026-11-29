@@ -337,6 +337,7 @@ private:
     RiftHeadTracker head_tracker;
     float head_follow_yaw = 0.0f;
     float head_follow_pitch = 0.0f;
+    float head_follow_roll = 0.0f;
     qint64 head_last_us = 0;
     VideoPreset video_preset = VideoPreset::HighQuality;
     Settings *settings = {};

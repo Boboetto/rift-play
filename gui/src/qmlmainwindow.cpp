@@ -7567,6 +7567,8 @@ void QmlMainWindow::render()
     }
 
     const pl_rect2df rift_full_target = target_frame.crop;
+    bool rift_xr_hidden = false;
+    struct pl_distort_params rift_distort = {};
     if (hint_frame) {
         pl_rect2df crop = hint_frame->crop;
         switch (video_mode) {
@@ -7601,44 +7603,89 @@ void QmlMainWindow::render()
             target_frame.crop.y0 += shift;
             target_frame.crop.y1 += shift;
         }
-        // Rift Play XR head tracking: move the screen against head rotation so it
-        // stays anchored in space (libplacebo clips whatever leaves the display)
+        // Rift Play XR head tracking (3DoF): the screen is anchored at a fixed
+        // direction in space. Its edges are projected through the glasses'
+        // optics, it leaves the view when you look away (full 360 degrees) and
+        // it counter-rotates when you tilt your head (libplacebo distortion pass).
         const int head_mode = xr_head_mode.load(std::memory_order_relaxed);
-        float head_yaw = 0.0f, head_pitch = 0.0f;
-        if (head_mode && head_tracker.poll(head_yaw, head_pitch)) {
+        float head_yaw = 0.0f, head_pitch = 0.0f, head_roll = 0.0f;
+        if (head_mode && head_tracker.poll(head_yaw, head_pitch, head_roll)) {
             const qint64 now_us = chiaki_time_now_monotonic_us();
             const float dt = head_last_us ? qBound(0.0f, (now_us - head_last_us) / 1e6f, 0.1f) : 0.0f;
             head_last_us = now_us;
+            auto wrap = [](float a) {
+                while (a > float(M_PI)) a -= 2.0f * float(M_PI);
+                while (a < -float(M_PI)) a += 2.0f * float(M_PI);
+                return a;
+            };
             if (head_mode == 2) {
-                // smooth follow: the screen drifts back in front of you
+                // smooth follow: the screen glides back in front of you
                 const float k = 1.0f - expf(-dt / 0.7f);
-                head_follow_yaw += (head_yaw - head_follow_yaw) * k;
+                head_follow_yaw = wrap(head_follow_yaw + wrap(head_yaw - head_follow_yaw) * k);
                 head_follow_pitch += (head_pitch - head_follow_pitch) * k;
-                head_yaw -= head_follow_yaw;
+                head_follow_roll += (head_roll - head_follow_roll) * k;
+                head_yaw = wrap(head_yaw - head_follow_yaw);
                 head_pitch -= head_follow_pitch;
+                head_roll -= head_follow_roll;
             } else {
                 head_follow_yaw = head_yaw;
                 head_follow_pitch = head_pitch;
+                head_follow_roll = head_roll;
             }
+            static const float sx = qEnvironmentVariableIntValue("RIFTPLAY_XR_INVERT_X") ? -1.0f : 1.0f;
+            static const float sy = qEnvironmentVariableIntValue("RIFTPLAY_XR_INVERT_Y") ? -1.0f : 1.0f;
+            static const float sr = qEnvironmentVariableIntValue("RIFTPLAY_XR_INVERT_ROLL") ? -1.0f : 1.0f;
+            head_yaw *= sx;
+            head_pitch *= sy;
+            head_roll *= sr;
+
             const float full_w = fabsf(pl_rect_w(rift_full_target));
             const float full_h = fabsf(pl_rect_h(rift_full_target));
+            const float cx = (rift_full_target.x0 + rift_full_target.x1) / 2.0f;
+            const float cy = (rift_full_target.y0 + rift_full_target.y1) / 2.0f;
             // VITURE Pro / XREAL class optics: ~46 degree diagonal FOV at 16:9
             const float tan_half_h = 0.370f, tan_half_v = 0.208f;
-            const float lim = 1.3f; // ~75 degrees
-            float dx = tanf(qBound(-lim, head_yaw, lim)) / tan_half_h * full_w / 2.0f;
-            float dy = tanf(qBound(-lim, head_pitch, lim)) / tan_half_v * full_h / 2.0f;
-            static const bool invert_x = qEnvironmentVariableIntValue("RIFTPLAY_XR_INVERT_X") != 0;
-            static const bool invert_y = qEnvironmentVariableIntValue("RIFTPLAY_XR_INVERT_Y") != 0;
-            if (invert_x) dx = -dx;
-            if (invert_y) dy = -dy;
+            const float fx = full_w / 2.0f / tan_half_h; // focal length in pixels
+            const float fy = full_h / 2.0f / tan_half_v;
             pl_rect2df &r = target_frame.crop;
             const float pic_w = fabsf(pl_rect_w(r)), pic_h = fabsf(pl_rect_h(r));
-            const float minx = qMin(r.x0, r.x1), miny = qMin(r.y0, r.y1);
-            // keep at least 5% of the picture on screen so the render never degenerates
-            dx = qBound(-(minx + pic_w * 0.95f), dx, full_w - minx - pic_w * 0.05f);
-            dy = qBound(-(miny + pic_h * 0.95f), dy, full_h - miny - pic_h * 0.05f);
-            r.x0 += dx; r.x1 += dx;
-            r.y0 += dy; r.y1 += dy;
+            const float pic_cx = (r.x0 + r.x1) / 2.0f - cx, pic_cy = (r.y0 + r.y1) / 2.0f - cy;
+            // angular size and resting direction of the virtual screen
+            const float half_aw = atanf(pic_w / 2.0f / fx), half_ah = atanf(pic_h / 2.0f / fy);
+            const float base_ax = atanf(pic_cx / fx), base_ay = atanf(pic_cy / fy);
+            // direction of the screen relative to where the head points now:
+            // turning left (yaw > 0) moves it right, looking up moves it down
+            const float ax = base_ax + head_yaw;
+            const float ay = base_ay + head_pitch;
+            const float view_h = atanf(tan_half_h), view_v = atanf(tan_half_v);
+            if (fabsf(ax) >= view_h + half_aw - 0.002f || fabsf(ay) >= view_v + half_ah - 0.002f) {
+                rift_xr_hidden = true; // completely outside the view: draw nothing
+            } else {
+                // project each edge through the optics (wider when off-center)
+                const float lim = float(M_PI) / 2.0f - 0.05f;
+                r.x0 = cx + fx * tanf(qBound(-lim, ax - half_aw, lim));
+                r.x1 = cx + fx * tanf(qBound(-lim, ax + half_aw, lim));
+                r.y0 = cy + fy * tanf(qBound(-lim, ay - half_ah, lim));
+                r.y1 = cy + fy * tanf(qBound(-lim, ay + half_ah, lim));
+                // keep a sliver on screen so libplacebo never gets an empty rect
+                const float minw = 2.0f;
+                if (r.x1 < minw) { r.x0 += minw - r.x1; r.x1 = minw; }
+                if (r.x0 > full_w - minw) { r.x1 -= r.x0 - (full_w - minw); r.x0 = full_w - minw; }
+                if (r.y1 < minw) { r.y0 += minw - r.y1; r.y1 = minw; }
+                if (r.y0 > full_h - minw) { r.y1 -= r.y0 - (full_h - minw); r.y0 = full_h - minw; }
+                // tilting the head right makes the world turn left in view
+                if (fabsf(head_roll) > 0.003f) {
+                    const float a = -head_roll;
+                    const float c = cosf(a), s = sinf(a);
+                    rift_distort = {};
+                    rift_distort.transform.mat.m[0][0] = c;
+                    rift_distort.transform.mat.m[0][1] = -s;
+                    rift_distort.transform.mat.m[1][0] = s;
+                    rift_distort.transform.mat.m[1][1] = c;
+                    rift_distort.alpha_mode = PL_ALPHA_INDEPENDENT; // black outside the picture
+                    params.distort_params = &rift_distort;
+                }
+            }
         }
     }
     // Disable background transparency by default if the swapchain does not
@@ -7733,7 +7780,9 @@ void QmlMainWindow::render()
         logLatencyStats("render_prep", render_call_begin_us - render_entry_us_local);
     if (render_call_begin_us >= render_setup_begin_us)
         logRenderSetupStats(render_call_begin_us, render_call_begin_us - render_setup_begin_us);
-    if (!(bypass_frame_queue
+    if (!(rift_xr_hidden
+        ? pl_render_image(placebo_renderer, nullptr, &target_frame, &params)
+        : bypass_frame_queue
         ? pl_render_image(placebo_renderer, &direct_render_frame, &target_frame, &params)
         : pl_render_image_mix(placebo_renderer, &frame_mix, &target_frame, &params)))
     {

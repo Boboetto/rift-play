@@ -23,10 +23,10 @@ class RiftHeadTracker
 public:
     ~RiftHeadTracker();
 
-    // returns true when fresh orientation is available; yaw/pitch in radians,
-    // relative to the recentered origin (positive yaw = head turned left,
-    // positive pitch = head tilted up)
-    bool poll(float &yaw, float &pitch);
+    // returns true when fresh orientation is available; radians, relative to the
+    // recentered origin. yaw > 0: head turned left (full 360 degrees, wrapped to
+    // -pi..pi), pitch > 0: head tilted up, roll > 0: right ear down
+    bool poll(float &yaw, float &pitch, float &roll);
     void recenter() { recenter_requested.store(true); }
     bool connected() const { return is_connected.load(); }
     // native VITURE glasses found but /dev/hidraw needs a udev rule
@@ -34,7 +34,7 @@ public:
 
 private:
     bool readQuaternion(float q[4]);
-    bool readDriver(float &yaw, float &pitch);
+    bool readDriver(float &yaw, float &pitch, float &roll);
     std::unique_ptr<RiftViture> viture;
     bool openBreezyDesktop();
     bool openSombrero();
@@ -51,6 +51,7 @@ private:
     bool have_origin = false;
     float origin_yaw = 0.0f;
     float origin_pitch = 0.0f;
+    float origin_roll = 0.0f;
     std::atomic<bool> recenter_requested{true};
     std::atomic<bool> is_connected{false};
 };

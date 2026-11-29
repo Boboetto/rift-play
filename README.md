@@ -63,7 +63,7 @@ Rift Play is a remote play client built specifically for that combination.
 Plug VITURE, XREAL, Rokid or RayNeo glasses into the USB-C port. With **XR Mode = Auto**, VITURE and XREAL glasses are recognized as soon as they're plugged in, in Game Mode too.
 Black is see-through on these glasses, so the game floats in front of you as a virtual screen. You can adjust its size and height.
 
-**VITURE head tracking is built in.** Rift Play reads the glasses' motion sensor directly over USB, so there's no driver or plugin to install. Choose **Anchored** (the screen stays fixed in space) or **Smooth Follow**, and use **Recenter** in the swipe-down quick bar.
+**VITURE head tracking is built in.** Rift Play reads the glasses' motion sensor directly over USB, so there's no driver or plugin to install. Full 3DoF: the screen stays fixed in space all the way around you (360°), stays level when you tilt your head, and follows the glasses' optics. Choose **Anchored** or **Smooth Follow**, and use **Recenter** in the swipe-down quick bar.
 The first time, Linux needs a udev rule so apps can read the sensor. *Settings → Display & XR* shows the one-line command, with a Copy button.
 Other brands can use [XRLinuxDriver](https://github.com/wheaney/XRLinuxDriver): Rift Play reads the head pose it publishes.
 
