@@ -1,3 +1,6 @@
+#include <QScreen>
+#include <QGuiApplication>
+#include <QWindow>
 #include "qmlsettings.h"
 #include "sessionlog.h"
 
@@ -253,6 +256,11 @@ bool QmlSettings::vSyncEnabled() const
 void QmlSettings::setVSyncEnabled(bool enabled)
 {
     settings->SetVSyncEnabled(enabled);
+    if (enabled)
+        settings->SetPresentMode(1);
+    else if (settings->GetPresentMode() == 1)
+        settings->SetPresentMode(0);
+    emit presentModeChanged();
     emit vSyncEnabledChanged();
 }
 
@@ -2170,4 +2178,123 @@ void QmlSettings::importPlaceboSettings()
         return;
     settings->ImportPlaceboSettings(std::move(fileName));;
     refreshAllPlaceboKeys();
+}
+
+int QmlSettings::presentMode() const
+{
+    return settings->GetPresentMode();
+}
+
+void QmlSettings::setPresentMode(int value)
+{
+    settings->SetPresentMode(value);
+    settings->SetVSyncEnabled(value == 1);
+    emit presentModeChanged();
+    emit vSyncEnabledChanged(); // recreates the swapchain with the new mode
+}
+
+bool QmlSettings::oledBlack() const
+{
+    return settings->GetOledBlack();
+}
+
+void QmlSettings::setOledBlack(bool value)
+{
+    settings->SetOledBlack(value);
+    emit oledBlackChanged();
+}
+
+bool QmlSettings::burnInProtection() const
+{
+    return settings->GetBurnInProtection();
+}
+
+void QmlSettings::setBurnInProtection(bool value)
+{
+    settings->SetBurnInProtection(value);
+    emit burnInProtectionChanged();
+}
+
+int QmlSettings::xrMode() const
+{
+    return settings->GetXrMode();
+}
+
+void QmlSettings::setXrMode(int value)
+{
+    settings->SetXrMode(value);
+    emit xrModeChanged();
+}
+
+int QmlSettings::xrScreenSize() const
+{
+    return settings->GetXrScreenSize();
+}
+
+void QmlSettings::setXrScreenSize(int value)
+{
+    settings->SetXrScreenSize(value);
+    emit xrScreenSizeChanged();
+}
+
+int QmlSettings::xrScreenOffset() const
+{
+    return settings->GetXrScreenOffset();
+}
+
+void QmlSettings::setXrScreenOffset(int value)
+{
+    settings->SetXrScreenOffset(value);
+    emit xrScreenOffsetChanged();
+}
+
+// Rift Play: display info for the Display & XR settings page
+static QScreen *riftPrimaryScreen()
+{
+    QWindow *w = QGuiApplication::focusWindow();
+    if (w && w->screen())
+        return w->screen();
+    return QGuiApplication::primaryScreen();
+}
+
+QString QmlSettings::displayInfo() const
+{
+    QScreen *screen = riftPrimaryScreen();
+    if (!screen)
+        return QString();
+    const QSize size = screen->size() * screen->devicePixelRatio();
+    QString name = QStringLiteral("%1 %2").arg(screen->manufacturer(), screen->model()).trimmed();
+    if (name.isEmpty())
+        name = screen->name();
+    return QStringLiteral("%1 \u2022 %2 x %3 \u2022 %4 Hz")
+        .arg(name).arg(size.width()).arg(size.height()).arg(qRound(screen->refreshRate()));
+}
+
+int QmlSettings::displayRefreshRate() const
+{
+    QScreen *screen = riftPrimaryScreen();
+    return screen ? qRound(screen->refreshRate()) : 60;
+}
+
+bool QmlSettings::xrGlassesDetected() const
+{
+    static const char *brands[] = {"xreal", "nreal", "viture", "rokid", "rayneo", "tcl nxtwear", "inmo", "grawoow", "virture"};
+    for (QScreen *screen : QGuiApplication::screens()) {
+        const QString id = QStringLiteral("%1 %2 %3").arg(screen->manufacturer(), screen->model(), screen->name()).toLower();
+        for (const char *brand : brands)
+            if (id.contains(QLatin1String(brand)))
+                return true;
+    }
+    return false;
+}
+
+int QmlSettings::xrHeadTracking() const
+{
+    return settings->GetXrHeadTracking();
+}
+
+void QmlSettings::setXrHeadTracking(int value)
+{
+    settings->SetXrHeadTracking(value);
+    emit xrHeadTrackingChanged();
 }

@@ -469,6 +469,23 @@ class Settings : public QObject
 		void SetAutoTvBoost(bool enabled);
 		bool GetWifiSaver() const;
 		void SetWifiSaver(bool enabled);
+		// Rift Play display: 0 = smooth (mailbox), 1 = vsync (fifo), 2 = lowest latency (immediate)
+		int GetPresentMode() const             { return settings.value("settings/present_mode", 0).toInt(); }
+		void SetPresentMode(int mode)          { settings.setValue("settings/present_mode", mode); }
+		bool GetOledBlack() const              { return settings.value("settings/oled_black", true).toBool(); }
+		void SetOledBlack(bool enabled)        { settings.setValue("settings/oled_black", enabled); }
+		bool GetBurnInProtection() const       { return settings.value("settings/burn_in_protection", true).toBool(); }
+		void SetBurnInProtection(bool enabled) { settings.setValue("settings/burn_in_protection", enabled); }
+		// XR glasses: mode 0 = off, 1 = auto (known glasses), 2 = always
+		int GetXrMode() const                  { return settings.value("settings/xr_mode", 1).toInt(); }
+		void SetXrMode(int mode)               { settings.setValue("settings/xr_mode", mode); }
+		int GetXrScreenSize() const            { return settings.value("settings/xr_screen_size", 85).toInt(); }
+		void SetXrScreenSize(int percent)      { settings.setValue("settings/xr_screen_size", percent); }
+		int GetXrScreenOffset() const          { return settings.value("settings/xr_screen_offset", 0).toInt(); }
+		void SetXrScreenOffset(int percent)    { settings.setValue("settings/xr_screen_offset", percent); }
+		// head tracking via XRLinuxDriver: 0 = off, 1 = anchored in space, 2 = smooth follow
+		int GetXrHeadTracking() const          { return settings.value("settings/xr_head_tracking", 1).toInt(); }
+		void SetXrHeadTracking(int mode)       { settings.setValue("settings/xr_head_tracking", mode); }
 		bool GetAnimatedBackground() const;
 		void SetAnimatedBackground(bool enabled);
 		bool GetTouchQuickBarEnabled() const;

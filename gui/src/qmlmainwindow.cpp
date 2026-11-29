@@ -5157,6 +5157,9 @@ renderer_backend_ready:
     connect(qml_engine, &QQmlEngine::quit, this, &QWindow::close);
 
     backend = new QmlBackend(settings, this);
+    connect(this, &QWindow::screenChanged, this, [this](QScreen *) { refreshXrState(); });
+    connect(qGuiApp, &QGuiApplication::screenAdded, this, [this](QScreen *) { refreshXrState(); });
+    connect(qGuiApp, &QGuiApplication::screenRemoved, this, [this](QScreen *) { QTimer::singleShot(0, this, [this]() { refreshXrState(); }); });
     stats_overlay_widget = new StatsOverlayWidget(this, backend);
     connect(backend, &QmlBackend::sessionChanged, this, [this, exit_app_on_stream_exit](StreamSession *s) {
         const bool preserve_startup_warmup = s && startup_warmup_preserve_next_session_change;
@@ -5352,6 +5355,39 @@ renderer_backend_ready:
         break;
     }
     setZoomFactor(settings->GetZoomFactor());
+    refreshXrState();
+}
+
+static bool riftScreenIsXrGlasses(QScreen *screen)
+{
+    if (!screen)
+        return false;
+    static const char *brands[] = {"xreal", "nreal", "viture", "rokid", "rayneo", "tcl nxtwear", "inmo", "grawoow"};
+    const QString id = QStringLiteral("%1 %2 %3").arg(screen->manufacturer(), screen->model(), screen->name()).toLower();
+    for (const char *brand : brands)
+        if (id.contains(QLatin1String(brand)))
+            return true;
+    return false;
+}
+
+void QmlMainWindow::refreshXrState()
+{
+    if (!settings)
+        return;
+    const int mode = settings->GetXrMode();
+    const bool active = mode == 2 || (mode == 1 && riftScreenIsXrGlasses(screen()));
+    xr_scale.store(active ? qBound(0.4f, settings->GetXrScreenSize() / 100.0f, 1.0f) : 1.0f);
+    xr_offset.store(active ? qBound(-0.3f, settings->GetXrScreenOffset() / 100.0f, 0.3f) : 0.0f);
+    const int head_mode = active ? settings->GetXrHeadTracking() : 0;
+    if (head_mode && xr_head_mode.load() != head_mode)
+        head_tracker.recenter();
+    xr_head_mode.store(head_mode);
+    if (active != xr_active) {
+        xr_active = active;
+        qCInfo(chiakiGui) << "XR glasses mode" << (active ? "on" : "off");
+        emit xrActiveChanged();
+    }
+    update();
 }
 
 void QmlMainWindow::drainRenderThread()
@@ -6021,16 +6057,22 @@ void QmlMainWindow::createSwapchain()
     surface_create_failure_first_us = 0;
 
     const int swapchain_depth = 1;
+    const int rift_present_mode = settings->GetPresentMode();
+    const VkPresentModeKHR requested_present_mode =
+        rift_present_mode == 2 ? VK_PRESENT_MODE_IMMEDIATE_KHR
+        : rift_present_mode == 1 ? VK_PRESENT_MODE_FIFO_KHR
+        : VK_PRESENT_MODE_MAILBOX_KHR;
     struct pl_vulkan_swapchain_params swapchain_params = {
         .surface = surface,
-        // Prefer MAILBOX for vsync (lower) latency when supported).
-        .present_mode = settings->GetVSyncEnabled() ? VK_PRESENT_MODE_FIFO_KHR
-                                                    : VK_PRESENT_MODE_IMMEDIATE_KHR,
+        // Rift Play: smooth = MAILBOX (no tearing, a new frame reaches the next
+        // vblank, ~8 ms at 120 Hz), vsync = FIFO, lowest latency = IMMEDIATE
+        .present_mode = requested_present_mode,
         .swapchain_depth = swapchain_depth,
     };
     placebo_swapchain = pl_vulkan_create_swapchain(placebo_vulkan, &swapchain_params);
-    present_vsync_enabled = swapchain_params.present_mode != VK_PRESENT_MODE_IMMEDIATE_KHR;
-    if (!placebo_swapchain && !settings->GetVSyncEnabled()) {
+    // mailbox never blocks on present, so pace it like immediate mode
+    present_vsync_enabled = swapchain_params.present_mode == VK_PRESENT_MODE_FIFO_KHR;
+    if (!placebo_swapchain && requested_present_mode != VK_PRESENT_MODE_FIFO_KHR) {
         qCWarning(chiakiGui) << "Immediate present mode unsupported, falling back to FIFO VSync";
         swapchain_params.present_mode = VK_PRESENT_MODE_FIFO_KHR;
         swapchain_params.swapchain_depth = 1;
@@ -6038,8 +6080,9 @@ void QmlMainWindow::createSwapchain()
         present_vsync_enabled = true;
     }
     qCInfo(chiakiGui).nospace()
-        << "[present] swapchain_create vsync_setting=" << (settings->GetVSyncEnabled() ? 1 : 0)
-        << " requested_mode=" << (settings->GetVSyncEnabled() ? "FIFO" : "IMMEDIATE")
+        << "[present] swapchain_create present_mode_setting=" << rift_present_mode
+        << " requested_mode=" << (requested_present_mode == VK_PRESENT_MODE_FIFO_KHR ? "FIFO"
+                                  : requested_present_mode == VK_PRESENT_MODE_MAILBOX_KHR ? "MAILBOX" : "IMMEDIATE")
         << " selected_mode="
         << (swapchain_params.present_mode == VK_PRESENT_MODE_FIFO_KHR ? "FIFO"
             : swapchain_params.present_mode == VK_PRESENT_MODE_IMMEDIATE_KHR ? "IMMEDIATE"
@@ -7500,6 +7543,7 @@ void QmlMainWindow::render()
         return;
     }
 
+    const pl_rect2df rift_full_target = target_frame.crop;
     if (hint_frame) {
         pl_rect2df crop = hint_frame->crop;
         switch (video_mode) {
@@ -7520,6 +7564,58 @@ void QmlMainWindow::render()
                 pl_rect2df_stretch(&target_frame.crop, sx, sy);
             }
             break;
+        }
+        // Rift Play XR glasses: shrink the picture into a floating virtual screen.
+        // Black is see-through on XR glasses, so the borders disappear.
+        const float xr_s = xr_scale.load(std::memory_order_relaxed);
+        const float xr_o = xr_offset.load(std::memory_order_relaxed);
+        if (xr_s < 0.999f || xr_o != 0.0f) {
+            pl_rect2df_stretch(&target_frame.crop, xr_s, xr_s);
+            const float full_h = fabsf(pl_rect_h(rift_full_target));
+            const float pic_h = fabsf(pl_rect_h(target_frame.crop));
+            const float max_shift = qMax(0.0f, (full_h - pic_h) / 2.0f);
+            const float shift = qBound(-max_shift, xr_o * full_h, max_shift);
+            target_frame.crop.y0 += shift;
+            target_frame.crop.y1 += shift;
+        }
+        // Rift Play XR head tracking: move the screen against head rotation so it
+        // stays anchored in space (libplacebo clips whatever leaves the display)
+        const int head_mode = xr_head_mode.load(std::memory_order_relaxed);
+        float head_yaw = 0.0f, head_pitch = 0.0f;
+        if (head_mode && head_tracker.poll(head_yaw, head_pitch)) {
+            const qint64 now_us = chiaki_time_now_monotonic_us();
+            const float dt = head_last_us ? qBound(0.0f, (now_us - head_last_us) / 1e6f, 0.1f) : 0.0f;
+            head_last_us = now_us;
+            if (head_mode == 2) {
+                // smooth follow: the screen drifts back in front of you
+                const float k = 1.0f - expf(-dt / 0.7f);
+                head_follow_yaw += (head_yaw - head_follow_yaw) * k;
+                head_follow_pitch += (head_pitch - head_follow_pitch) * k;
+                head_yaw -= head_follow_yaw;
+                head_pitch -= head_follow_pitch;
+            } else {
+                head_follow_yaw = head_yaw;
+                head_follow_pitch = head_pitch;
+            }
+            const float full_w = fabsf(pl_rect_w(rift_full_target));
+            const float full_h = fabsf(pl_rect_h(rift_full_target));
+            // VITURE Pro / XREAL class optics: ~46 degree diagonal FOV at 16:9
+            const float tan_half_h = 0.370f, tan_half_v = 0.208f;
+            const float lim = 1.3f; // ~75 degrees
+            float dx = tanf(qBound(-lim, head_yaw, lim)) / tan_half_h * full_w / 2.0f;
+            float dy = tanf(qBound(-lim, head_pitch, lim)) / tan_half_v * full_h / 2.0f;
+            static const bool invert_x = qEnvironmentVariableIntValue("RIFTPLAY_XR_INVERT_X") != 0;
+            static const bool invert_y = qEnvironmentVariableIntValue("RIFTPLAY_XR_INVERT_Y") != 0;
+            if (invert_x) dx = -dx;
+            if (invert_y) dy = -dy;
+            pl_rect2df &r = target_frame.crop;
+            const float pic_w = fabsf(pl_rect_w(r)), pic_h = fabsf(pl_rect_h(r));
+            const float minx = qMin(r.x0, r.x1), miny = qMin(r.y0, r.y1);
+            // keep at least 5% of the picture on screen so the render never degenerates
+            dx = qBound(-(minx + pic_w * 0.95f), dx, full_w - minx - pic_w * 0.05f);
+            dy = qBound(-(miny + pic_h * 0.95f), dy, full_h - miny - pic_h * 0.05f);
+            r.x0 += dx; r.x1 += dx;
+            r.y0 += dy; r.y1 += dy;
         }
     }
     // Disable background transparency by default if the swapchain does not

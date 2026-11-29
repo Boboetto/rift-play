@@ -195,6 +195,9 @@ int real_main(int argc, char *argv[])
 	QCommandLineOption opengl_option("opengl", "Switch the renderer to OpenGL from now on, for systems where Vulkan shows a blank window or crashes (switch back under Settings > Video > Renderer Backend).");
 	parser.addOption(opengl_option);
 
+	QCommandLineOption settings_option("open-settings", "Open the Rift Play settings on startup.");
+	parser.addOption(settings_option);
+
 	parser.process(app);
 	QStringList args = parser.positionalArguments();
 

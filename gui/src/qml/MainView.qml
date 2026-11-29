@@ -45,6 +45,42 @@ Pane {
         return "#2fd47a";
     }
 
+    // OLED: pure black base; XR glasses: black is see-through, so always black there
+    readonly property bool trueBlack: Chiaki.settings.oledBlack || Chiaki.window.xrActive
+
+    // burn-in protection: after a while without input the static chrome dims
+    // and the whole layout drifts by a few pixels every minute
+    property bool idle: false
+    property real shiftX: 0
+    property real shiftY: 0
+    function wake() {
+        idle = false;
+        idleTimer.restart();
+    }
+    Timer {
+        id: idleTimer
+        interval: 45000
+        running: Chiaki.settings.burnInProtection && consolePane.visible
+        onTriggered: consolePane.idle = true
+        onRunningChanged: if (!running) consolePane.idle = false
+    }
+    Timer {
+        interval: 60000
+        repeat: true
+        running: Chiaki.settings.burnInProtection && consolePane.visible
+        property int step: 0
+        onTriggered: {
+            step = (step + 1) % 8;
+            const pts = [[0, 0], [3, 1], [4, -2], [1, -4], [-2, -3], [-4, 0], [-3, 3], [0, 4]];
+            consolePane.shiftX = pts[step][0];
+            consolePane.shiftY = pts[step][1];
+        }
+        onRunningChanged: if (!running) { consolePane.shiftX = 0; consolePane.shiftY = 0; }
+    }
+    property real chromeOpacity: idle ? 0.35 : 1.0
+    Behavior on chromeOpacity { NumberAnimation { duration: 1200 } }
+    PointHandler { onActiveChanged: consolePane.wake() }
+
     function moveSelection(step) {
         if (!hostsView.count)
             return;
@@ -85,6 +121,7 @@ Pane {
     Keys.onNoPressed: if (hostsView.currentItem && hostsView.currentItem.visible) hostsView.currentItem.deleteHost()
     Keys.onEscapePressed: root.showConfirmDialog(qsTr("Quit"), qsTr("Are you sure you want to quit?"), () => Qt.quit())
     Keys.onPressed: (event) => {
+        consolePane.wake();
         if (event.modifiers)
             return;
         switch (event.key) {
@@ -110,9 +147,9 @@ Pane {
     // ---------- Background ----------
     background: Rectangle {
         gradient: Gradient {
-            GradientStop { position: 0.0; color: "#151233" }
-            GradientStop { position: 0.55; color: "#0b0a1d" }
-            GradientStop { position: 1.0; color: "#050409" }
+            GradientStop { position: 0.0; color: consolePane.trueBlack ? "#000000" : "#151233" }
+            GradientStop { position: 0.55; color: consolePane.trueBlack ? "#000000" : "#0b0a1d" }
+            GradientStop { position: 1.0; color: consolePane.trueBlack ? "#000000" : "#050409" }
         }
 
         // soft ambient glows (radial-gradient images, slowly breathing)
@@ -132,7 +169,7 @@ Pane {
                 smooth: true
                 x: consolePane.width * modelData.x
                 y: consolePane.height * modelData.y
-                opacity: modelData.o
+                opacity: modelData.o * (consolePane.trueBlack ? 0.7 : 1.0)
                 SequentialAnimation on opacity {
                     loops: Animation.Infinite
                     NumberAnimation { to: modelData.o * 1.35; duration: 4500 + index * 900; easing.type: Easing.InOutSine }
@@ -149,7 +186,8 @@ Pane {
             sourceSize: Qt.size(72, 72)
             fillMode: Image.Tile
             smooth: true
-            opacity: 0.05
+            visible: !Chiaki.window.xrActive
+            opacity: consolePane.trueBlack ? 0.04 : 0.05
         }
 
         // flowing particle ribbons (separate file: if the Particles module is
@@ -165,6 +203,8 @@ Pane {
     // ---------- Top bar ----------
     Item {
         id: topBar
+        opacity: consolePane.chromeOpacity
+        transform: Translate { x: consolePane.shiftX; y: consolePane.shiftY }
         anchors {
             top: parent.top
             left: parent.left
@@ -440,6 +480,7 @@ Pane {
     // ---------- Selected console details ----------
     ColumnLayout {
         id: details
+        transform: Translate { x: consolePane.shiftX; y: consolePane.shiftY }
         visible: consolePane.selectedHost !== null
         anchors {
             top: hostsView.bottom
@@ -595,13 +636,15 @@ Pane {
     // ---------- Bottom hint bar ----------
     Rectangle {
         id: hintBar
+        opacity: consolePane.chromeOpacity
+        transform: Translate { x: consolePane.shiftX; y: consolePane.shiftY }
         anchors {
             left: parent.left
             right: parent.right
             bottom: parent.bottom
         }
         height: 64
-        color: Qt.rgba(0, 0, 0, 0.35)
+        color: consolePane.trueBlack ? "#000000" : Qt.rgba(0, 0, 0, 0.35)
 
         RowLayout {
             anchors {

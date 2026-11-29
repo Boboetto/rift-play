@@ -1400,8 +1400,9 @@ Item {
                     QuickButton { id: qbCreate; label: "\u25A4"; caption: qsTr("Create"); onTriggered: quickBar.tap(8192, false); KeyNavigation.left: qbPs; KeyNavigation.right: qbOptions }
                     QuickButton { id: qbOptions; label: "\u2261"; caption: qsTr("Options"); onTriggered: quickBar.tap(4096, false); KeyNavigation.left: qbCreate; KeyNavigation.right: qbTouch }
                     QuickButton { id: qbTouch; label: "\u25AD"; caption: qsTr("Touchpad"); onTriggered: quickBar.tap(16384, false); KeyNavigation.left: qbOptions; KeyNavigation.right: qbQuality }
-                    QuickButton { id: qbQuality; label: "HD"; caption: qsTr("Picture"); onTriggered: quickBar.cycleQuality(); KeyNavigation.left: qbTouch; KeyNavigation.right: qbClose }
-                    QuickButton { id: qbClose; label: "\u2715"; caption: qsTr("Close"); KeyNavigation.left: qbQuality; onTriggered: quickBar.hide() }
+                    QuickButton { id: qbQuality; label: "HD"; caption: qsTr("Picture"); onTriggered: quickBar.cycleQuality(); KeyNavigation.left: qbTouch; KeyNavigation.right: qbRecenter.visible ? qbRecenter : qbClose }
+                    QuickButton { id: qbRecenter; visible: Chiaki.window.xrActive; label: "\u25CE"; caption: qsTr("Recenter"); KeyNavigation.left: qbQuality; KeyNavigation.right: qbClose; onTriggered: { Chiaki.window.recenterXr(); quickBar.hide(); } }
+                    QuickButton { id: qbClose; label: "\u2715"; caption: qsTr("Close"); KeyNavigation.left: qbRecenter.visible ? qbRecenter : qbQuality; onTriggered: quickBar.hide() }
                 }
             }
         }

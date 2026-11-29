@@ -22,6 +22,8 @@ endif()
 set(SOURCE_FILES
 	include/riftupdater.h
 	src/riftupdater.cpp
+	include/riftheadtracker.h
+	src/riftheadtracker.cpp
 	include/exception.h
 	src/main.cpp
 	include/discoverymanager.h

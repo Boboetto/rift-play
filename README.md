@@ -39,6 +39,10 @@ Rift Play is a remote play client built specifically for that combination.
 | CPU tuning | generic ARMv8 | tuned for Snapdragon 8 Gen 2 (Cortex‑X3/A715) |
 | PS button on handhelds | — | ✅ Select+Start combo · swipe-down touch bar |
 | Home screen | list view | ✅ console-style launcher |
+| 120 Hz panels | FIFO or tearing | ✅ low-latency Mailbox presentation, no tearing |
+| OLED | — | ✅ true black theme · burn-in protection |
+| XR glasses | — | ✅ floating virtual screen · head tracking (anchored / smooth follow) via XRLinuxDriver |
+| Settings | tab bar | ✅ sidebar sections, console-style |
 | Installs alongside the Flathub version | — | ✅ separate app ID |
 
 ### Roadmap
@@ -46,10 +50,22 @@ Rift Play is a remote play client built specifically for that combination.
 - [x] Hardware decoding path for Snapdragon (V4L2)
 - [x] Multithreaded, low-latency software fallback
 - [ ] Verified on RP6 + ArmadaOS (in progress)
-- [ ] High quality upscaling: 720p stream → 1080p screen, 1080p → 4K over USB‑C/TV out
+- [x] High quality upscaling: 720p stream → 1080p screen, 1080p → 4K over USB‑C/TV out
 - [x] New console-style home screen designed around the RP6 controls
 - [x] PS button: Select+Start combo and swipe-down touch quick bar
-- [ ] 120 Hz presentation tuning for the RP6 panel
+- [x] 120 Hz presentation tuning for the RP6 panel
+- [x] OLED true black and burn-in protection
+- [x] XR glasses mode with head tracking (VITURE, XREAL, Rokid, RayNeo)
+- [ ] Zero-copy decoder → GPU path
+
+### XR glasses
+
+Plug VITURE, XREAL, Rokid or RayNeo glasses into the USB-C port and set **Settings → Display & XR → XR Mode** to *Always* (in Game Mode) or *Auto* (desktop).
+Black is see-through on these glasses, so the game floats in front of you as a virtual screen; size and height are adjustable.
+
+To anchor the screen in space, install [XRLinuxDriver](https://github.com/wheaney/XRLinuxDriver) on the device (it supports aarch64).
+Rift Play reads the head pose it publishes (Breezy Gaming / Breezy Desktop IPC), so no extra plugin is needed. Choose **Anchored** or **Smooth Follow**, and use **Recenter** in the swipe-down quick bar.
+PlayStation Remote Play streams up to 1080p 60 fps; on 120 Hz glasses or panels each frame is shown with lower lag.
 
 ---
 

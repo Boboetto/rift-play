@@ -13,6 +13,8 @@ Item {
     property bool useSeparateStreamSettingsWindows: false
     Material.theme: Material.Dark
     Material.accent: "#8a6cff"
+    Material.background: Chiaki.settings.oledBlack ? "#000000" : "#100e1f"
+    Material.primary: Chiaki.settings.oledBlack ? "#000000" : "#141127"
 
     function controllerButton(name) {
         let type = "deck";
@@ -247,6 +249,8 @@ Item {
             stack.replace(stack.get(0), streamViewComponent, {}, StackView.Immediate);
         else if (Chiaki.autoConnect)
             stack.replace(stack.get(0), autoConnectViewComponent, {}, StackView.Immediate);
+        else if (Qt.application.arguments.indexOf("--open-settings") >= 0)
+            Qt.callLater(showSettingsDialog);
     }
 
     Pane {

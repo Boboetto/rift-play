@@ -2,6 +2,7 @@
 
 #include "streamsession.h"
 #include "settings.h"
+#include "riftheadtracker.h"
 
 #include <QMutex>
 #include <QAtomicInteger>
@@ -67,6 +68,7 @@ class QmlMainWindow : public QWindow
     Q_PROPERTY(int runtimeRendererBackend READ runtimeRendererBackend CONSTANT)
     Q_PROPERTY(double queueDepthAverage READ queueDepthAverage NOTIFY queueDepthAverageChanged)
     Q_PROPERTY(double pendingFrameAge READ pendingFrameAge NOTIFY pendingFrameAgeChanged)
+    Q_PROPERTY(bool xrActive READ xrActive NOTIFY xrActiveChanged)
 
 public:
     enum class UpdateRequestReason {
@@ -147,6 +149,10 @@ public:
     void setVideoPreset(VideoPreset mode);
 
     Q_INVOKABLE void grabInput();
+    Q_INVOKABLE void refreshXrState();
+    Q_INVOKABLE void recenterXr() { head_tracker.recenter(); }
+    Q_INVOKABLE bool xrHeadTrackingConnected() const { return head_tracker.connected(); }
+    bool xrActive() const { return xr_active; }
     Q_INVOKABLE void releaseInput();
     Q_INVOKABLE void requestOverlayUpdate();
     Q_INVOKABLE void setOverlayInteractionActive(bool active);
@@ -170,6 +176,7 @@ public slots:
     AVBufferRef *vulkanHwDeviceCtx();
 
 signals:
+    void xrActiveChanged();
     void hasVideoChanged();
     void droppedFramesChanged();
     void keepVideoChanged();
@@ -321,6 +328,14 @@ private:
     bool going_full = false;
     VideoMode video_mode = VideoMode::Normal;
     float zoom_factor = 0;
+    bool xr_active = false;
+    std::atomic<float> xr_scale{1.0f};
+    std::atomic<float> xr_offset{0.0f};
+    std::atomic<int> xr_head_mode{0};
+    RiftHeadTracker head_tracker;
+    float head_follow_yaw = 0.0f;
+    float head_follow_pitch = 0.0f;
+    qint64 head_last_us = 0;
     VideoPreset video_preset = VideoPreset::HighQuality;
     Settings *settings = {};
 

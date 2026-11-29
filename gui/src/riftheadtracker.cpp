@@ -1,0 +1,192 @@
+#include "riftheadtracker.h"
+
+#include <QDateTime>
+#include <QLoggingCategory>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+#if defined(__linux__)
+#include <fcntl.h>
+#include <sys/ipc.h>
+#include <sys/mman.h>
+#include <sys/shm.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#define RIFT_HEADTRACK_SUPPORTED 1
+#endif
+
+Q_LOGGING_CATEGORY(riftHead, "riftplay.headtracker");
+
+namespace {
+// Breezy Desktop shared memory layout, version 5 (XRLinuxDriver src/plugins/breezy_desktop.c)
+constexpr int BD_VERSION = 5;
+constexpr int BD_CONFIG_END = 1 + 1 + 4 * 4 + 4 * 2 + 4 + 4 + 1 + 1;          // 36
+constexpr int BD_DATE_OFFSET = BD_CONFIG_END + 1 + 4 * 16 + 4 * 3;              // 113
+constexpr int BD_ORIENTATION_OFFSET = BD_DATE_OFFSET + 8;                        // 121
+constexpr int BD_SIZE = BD_ORIENTATION_OFFSET + 4 * 16 + 1;                      // 186
+constexpr int64_t STALE_MS = 1500;
+
+int64_t nowMs() { return QDateTime::currentMSecsSinceEpoch(); }
+
+float wrapAngle(float a)
+{
+    while (a > float(M_PI)) a -= 2.0f * float(M_PI);
+    while (a < -float(M_PI)) a += 2.0f * float(M_PI);
+    return a;
+}
+}
+
+RiftHeadTracker::~RiftHeadTracker()
+{
+    closeAll();
+}
+
+void RiftHeadTracker::closeAll()
+{
+#ifdef RIFT_HEADTRACK_SUPPORTED
+    if (bd_map)
+        munmap(const_cast<uint8_t *>(bd_map), BD_SIZE);
+    if (bd_fd >= 0)
+        close(bd_fd);
+    if (sombrero)
+        shmdt(sombrero);
+#endif
+    bd_map = nullptr;
+    bd_fd = -1;
+    sombrero = nullptr;
+}
+
+bool RiftHeadTracker::openBreezyDesktop()
+{
+#ifdef RIFT_HEADTRACK_SUPPORTED
+    int fd = open("/dev/shm/breezy_desktop_imu", O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return false;
+    struct stat st;
+    if (fstat(fd, &st) != 0 || st.st_size < BD_SIZE) {
+        close(fd);
+        return false;
+    }
+    void *map = mmap(nullptr, BD_SIZE, PROT_READ, MAP_SHARED, fd, 0);
+    if (map == MAP_FAILED) {
+        close(fd);
+        return false;
+    }
+    bd_fd = fd;
+    bd_map = static_cast<const uint8_t *>(map);
+    qCInfo(riftHead) << "Using Breezy Desktop head tracking data";
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool RiftHeadTracker::openSombrero()
+{
+#ifdef RIFT_HEADTRACK_SUPPORTED
+    const char *path = "/tmp/shader_runtime_pose_orientation";
+    if (access(path, F_OK) != 0)
+        return false;
+    key_t key = ftok(path, 0);
+    if (key == -1)
+        return false;
+    int id = shmget(key, 0, 0);
+    if (id == -1)
+        return false;
+    void *mem = shmat(id, nullptr, SHM_RDONLY);
+    if (mem == reinterpret_cast<void *>(-1))
+        return false;
+    sombrero = static_cast<const float *>(mem);
+    qCInfo(riftHead) << "Using XR driver (Breezy Gaming) head tracking data";
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool RiftHeadTracker::readQuaternion(float q[4])
+{
+    if (bd_map) {
+        if (bd_map[0] == BD_VERSION && bd_map[1]) {
+            uint8_t rec[BD_SIZE - BD_DATE_OFFSET];
+            // the driver writes in place; retry until the parity byte matches
+            for (int attempt = 0; attempt < 3; ++attempt) {
+                std::memcpy(rec, bd_map + BD_DATE_OFFSET, sizeof(rec));
+                uint8_t parity = 0;
+                for (size_t i = 0; i < 8 + 4 * 16; ++i)
+                    parity ^= rec[i];
+                if (parity != rec[8 + 4 * 16])
+                    continue;
+                uint64_t stamp;
+                std::memcpy(&stamp, rec, sizeof(stamp));
+                std::memcpy(q, rec + 8, sizeof(float) * 4);
+                if (stamp != last_bd_stamp) {
+                    last_bd_stamp = stamp;
+                    last_change_ms = nowMs();
+                }
+                return nowMs() - last_change_ms < STALE_MS;
+            }
+            return false;
+        }
+        return false;
+    }
+    if (sombrero) {
+        std::memcpy(q, sombrero, sizeof(float) * 4);
+        if (std::memcmp(q, last_q, sizeof(last_q)) != 0) {
+            std::memcpy(last_q, q, sizeof(last_q));
+            last_change_ms = nowMs();
+        }
+        // the identity quaternion means "reset / not calibrated"
+        if (q[0] == 0.0f && q[1] == 0.0f && q[2] == 0.0f)
+            return false;
+        return nowMs() - last_change_ms < STALE_MS * 4;
+    }
+    return false;
+}
+
+bool RiftHeadTracker::poll(float &yaw, float &pitch)
+{
+    const int64_t now = nowMs();
+    if (!bd_map && !sombrero) {
+        if (now < next_open_attempt_ms) {
+            is_connected.store(false);
+            return false;
+        }
+        next_open_attempt_ms = now + 2000;
+        if (!openBreezyDesktop() && !openSombrero()) {
+            is_connected.store(false);
+            return false;
+        }
+        last_change_ms = now;
+        have_origin = false;
+    }
+
+    float q[4];
+    if (!readQuaternion(q)) {
+        // fall back to the other source if this one went quiet
+        if (now - last_change_ms > STALE_MS * 4) {
+            closeAll();
+            next_open_attempt_ms = now + 2000;
+        }
+        is_connected.store(false);
+        return false;
+    }
+    is_connected.store(true);
+
+    // quaternion x, y, z, w in NWU (x forward, y left, z up)
+    const float x = q[0], y = q[1], z = q[2], w = q[3];
+    const float cur_yaw = std::atan2(2.0f * (w * z + x * y), 1.0f - 2.0f * (y * y + z * z));
+    const float sinp = std::clamp(2.0f * (w * y - z * x), -1.0f, 1.0f);
+    const float cur_pitch = -std::asin(sinp); // NWU: positive rotation about y tilts down
+
+    if (recenter_requested.exchange(false) || !have_origin) {
+        origin_yaw = cur_yaw;
+        origin_pitch = cur_pitch;
+        have_origin = true;
+    }
+    yaw = wrapAngle(cur_yaw - origin_yaw);
+    pitch = cur_pitch - origin_pitch;
+    return true;
+}

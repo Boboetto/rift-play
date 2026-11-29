@@ -93,6 +93,13 @@ class QmlSettings : public QObject
     Q_PROPERTY(uint psButtonCombo READ psButtonCombo WRITE setPsButtonCombo NOTIFY psButtonComboChanged)
     Q_PROPERTY(bool autoTvBoost READ autoTvBoost WRITE setAutoTvBoost NOTIFY autoTvBoostChanged)
     Q_PROPERTY(bool wifiSaver READ wifiSaver WRITE setWifiSaver NOTIFY wifiSaverChanged)
+    Q_PROPERTY(int presentMode READ presentMode WRITE setPresentMode NOTIFY presentModeChanged)
+    Q_PROPERTY(bool oledBlack READ oledBlack WRITE setOledBlack NOTIFY oledBlackChanged)
+    Q_PROPERTY(bool burnInProtection READ burnInProtection WRITE setBurnInProtection NOTIFY burnInProtectionChanged)
+    Q_PROPERTY(int xrMode READ xrMode WRITE setXrMode NOTIFY xrModeChanged)
+    Q_PROPERTY(int xrScreenSize READ xrScreenSize WRITE setXrScreenSize NOTIFY xrScreenSizeChanged)
+    Q_PROPERTY(int xrScreenOffset READ xrScreenOffset WRITE setXrScreenOffset NOTIFY xrScreenOffsetChanged)
+    Q_PROPERTY(int xrHeadTracking READ xrHeadTracking WRITE setXrHeadTracking NOTIFY xrHeadTrackingChanged)
     Q_PROPERTY(bool animatedBackground READ animatedBackground WRITE setAnimatedBackground NOTIFY animatedBackgroundChanged)
     Q_PROPERTY(bool touchQuickBarEnabled READ touchQuickBarEnabled WRITE setTouchQuickBarEnabled NOTIFY touchQuickBarEnabledChanged)
     Q_PROPERTY(uint streamMenuShortcut1 READ streamMenuShortcut1 WRITE setStreamMenuShortcut1 NOTIFY streamMenuShortcut1Changed)
@@ -581,6 +588,23 @@ public:
     void setAutoTvBoost(bool enabled);
     bool wifiSaver() const;
     void setWifiSaver(bool enabled);
+    int presentMode() const;
+    void setPresentMode(int value);
+    bool oledBlack() const;
+    void setOledBlack(bool value);
+    bool burnInProtection() const;
+    void setBurnInProtection(bool value);
+    int xrMode() const;
+    void setXrMode(int value);
+    int xrScreenSize() const;
+    void setXrScreenSize(int value);
+    int xrScreenOffset() const;
+    void setXrScreenOffset(int value);
+    int xrHeadTracking() const;
+    void setXrHeadTracking(int value);
+    Q_INVOKABLE QString displayInfo() const;
+    Q_INVOKABLE int displayRefreshRate() const;
+    Q_INVOKABLE bool xrGlassesDetected() const;
     bool animatedBackground() const;
     void setAnimatedBackground(bool enabled);
     bool touchQuickBarEnabled() const;
@@ -709,6 +733,13 @@ signals:
     void animatedBackgroundChanged();
     void autoTvBoostChanged();
     void wifiSaverChanged();
+    void presentModeChanged();
+    void oledBlackChanged();
+    void burnInProtectionChanged();
+    void xrModeChanged();
+    void xrScreenSizeChanged();
+    void xrScreenOffsetChanged();
+    void xrHeadTrackingChanged();
     void streamMenuShortcut1Changed();
     void streamMenuShortcut2Changed();
     void streamMenuShortcut3Changed();

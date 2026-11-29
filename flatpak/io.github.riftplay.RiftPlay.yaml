@@ -27,6 +27,8 @@ finish-args:
   - --filesystem=xdg-run/gamescope-0
   - --filesystem=host-os:ro
   - --filesystem=xdg-download
+  # XR head tracking: XRLinuxDriver publishes the head pose under /tmp + SysV shm
+  - --filesystem=/tmp
   - --filesystem=xdg-documents
   - --filesystem=~/.steam/steam
 
