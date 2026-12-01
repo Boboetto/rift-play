@@ -202,9 +202,26 @@ void ControllerManager::UpdateAvailableControllers()
 {
 #ifdef CHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER
 	QSet<SDL_JoystickID> current_controllers;
+	// Rift Play: with Steam Input on (Game Mode) a DualSense shows up twice, as
+	// itself and as a Steam virtual pad carrying its ids. Keep the real one,
+	// which has adaptive triggers, haptics, touchpad, motion and lightbar.
+	auto is_ds = [](uint16_t vid, uint16_t pid) {
+		return chiaki_dualsense_controller_ids.contains({vid, pid}) || chiaki_dualsense_edge_controller_ids.contains({vid, pid});
+	};
+	auto is_virtual = [](int i) {
+		uint16_t gv = 0, gp = 0;
+		SDL_GetJoystickGUIDInfo(SDL_JoystickGetDeviceGUID(i), &gv, &gp, NULL, NULL);
+		return chiaki_steam_virtual_controller_ids.contains({gv, gp});
+	};
+	bool real_dualsense = false;
+	for(int i=0; i<SDL_NumJoysticks(); i++)
+		if(SDL_IsGameController(i) && !is_virtual(i) && is_ds(SDL_JoystickGetDeviceVendor(i), SDL_JoystickGetDeviceProduct(i)))
+			real_dualsense = true;
 	for(int i=0; i<SDL_NumJoysticks(); i++)
 	{
 		if(!SDL_IsGameController(i))
+			continue;
+		if(real_dualsense && is_virtual(i) && is_ds(SDL_JoystickGetDeviceVendor(i), SDL_JoystickGetDeviceProduct(i)))
 			continue;
 
 		// We'll try to identify pads with Motion Control

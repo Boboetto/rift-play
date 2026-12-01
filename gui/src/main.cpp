@@ -131,6 +131,35 @@ int real_main(int argc, char *argv[])
 
     SDL_SetHint(SDL_HINT_APP_NAME, "Rift Play");
 
+	// Rift Play: in Steam Game Mode, Steam Input hides the real controllers
+	// behind its virtual pad, which has no adaptive triggers, HD haptics,
+	// touchpad, motion or lightbar. Let SDL see a DualSense directly; its
+	// mirror on the Steam virtual pad is then left out (ControllerManager).
+	{
+		const QByteArray ignore = qgetenv("SDL_GAMECONTROLLER_IGNORE_DEVICES");
+		if(!ignore.isEmpty())
+		{
+			QList<QByteArray> kept;
+			bool unmasked = false;
+			for(const QByteArray &entry : ignore.split(','))
+			{
+				const QByteArray e = entry.trimmed().toLower();
+				if(e == "0x054c/0x0ce6" || e == "0x054c/0x0df2")
+				{
+					unmasked = true;
+					continue;
+				}
+				if(!e.isEmpty())
+					kept.append(entry.trimmed());
+			}
+			if(unmasked)
+			{
+				qputenv("SDL_GAMECONTROLLER_IGNORE_DEVICES", kept.join(','));
+				qputenv("RIFTPLAY_DUALSENSE_UNMASKED", "1");
+			}
+		}
+	}
+
 	if(SDL_Init(SDL_INIT_AUDIO) < 0)
 	{
 		fprintf(stderr, "SDL Audio init failed: %s\n", SDL_GetError());

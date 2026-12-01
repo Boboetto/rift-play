@@ -31,6 +31,7 @@
 #include "sessionlog.h"
 #include "controllermanager.h"
 #include "settings.h"
+#include "riftdualsense.h"
 
 #include <QObject>
 #include <QSet>
@@ -288,6 +289,10 @@ class StreamSession : public QObject
 		SDL_AudioDeviceID haptics_output;
 		// A connected controller restarts the retries; older ones stop
 		quint64 haptics_retry_generation = 0;
+		// Rift Play: direct DualSense access (Bluetooth HD haptics, triggers behind Steam Input)
+		RiftDualSense raw_ds;
+		QTimer *raw_ds_timer = nullptr;
+		void ProbeRawDualSense();
 		size_t haptics_retry_attempt = 0;
 		SDL_AudioCVT haptics_cvt;
 		uint8_t *haptics_resampler_buf;

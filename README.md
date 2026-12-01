@@ -42,6 +42,8 @@ Rift Play is a remote play client built specifically for that combination.
 | 120 Hz panels | FIFO or tearing | ✅ low-latency Mailbox presentation, no tearing |
 | OLED | — | ✅ true black theme · burn-in protection |
 | XR glasses | — | ✅ floating virtual screen · built-in VITURE head tracking (anchored / smooth follow) |
+| DualSense in Steam Game Mode | Steam's virtual pad only (no triggers, HD haptics, gyro, touchpad) | ✅ the real DualSense, every feature |
+| DualSense HD haptics over Bluetooth | rumble emulation | ✅ real voice-coil haptics |
 | Settings | tab bar | ✅ sidebar sections, console-style |
 | Installs alongside the Flathub version | — | ✅ separate app ID |
 
@@ -54,6 +56,7 @@ Rift Play is a remote play client built specifically for that combination.
 - [x] New console-style home screen designed around the RP6 controls
 - [x] PS button: Select+Start combo and edge-swipe touch quick bar (top or bottom, with Menu and Exit)
 - [x] 3D side-by-side for XR glasses (stereo depth for the virtual screen)
+- [x] DualSense: adaptive triggers, HD haptics over Bluetooth, gyro, touchpad and lightbar, in Game Mode too
 - [ ] AI 2D-to-3D depth conversion (research)
 - [x] 120 Hz presentation tuning for the RP6 panel
 - [x] OLED true black and burn-in protection
@@ -68,6 +71,16 @@ Black is see-through on these glasses, so the game floats in front of you as a v
 **VITURE head tracking is built in.** Rift Play reads the glasses' motion sensor directly over USB, so there's no driver or plugin to install. Full 3DoF: the screen stays fixed in space all the way around you (360°), stays level when you tilt your head, and follows the glasses' optics. Choose **Anchored** or **Smooth Follow**, and use **Recenter** in the quick bar (swipe in from the top or bottom edge).
 The first time, Linux needs a udev rule so apps can read the sensor. *Settings → Display & XR* shows the one-line command, with a Copy button.
 Other brands can use [XRLinuxDriver](https://github.com/wheaney/XRLinuxDriver): Rift Play reads the head pose it publishes.
+
+### DualSense
+
+Connect the DualSense over Bluetooth or USB. It works the same in Desktop Mode and in Game Mode, with nothing to configure:
+- **Adaptive triggers**: every effect the game sends (multi-level resistance, weapon triggers, vibrating triggers) is passed through unchanged.
+- **HD haptics, over Bluetooth too**: the PS5's voice-coil haptics, not rumble emulation. That frees the USB-C port for XR glasses.
+- **Gyro, touchpad, lightbar and player LEDs**.
+- In Game Mode Steam Input normally hides the controller behind a virtual pad with none of these features. Rift Play uses the real DualSense directly.
+
+Bluetooth haptics are based on the reverse engineering in [SAxense](https://apps.sdore.me/SAxense) by egormanga (MPL-2.0).
 
 The VITURE protocol code is based on the MIT-licensed reverse engineering in [mgschwan/viture_virtual_display](https://github.com/mgschwan/viture_virtual_display).
 **3D side-by-side.** Switch the glasses to their 3D mode (3840x1080) and Rift Play renders the virtual screen for each eye with stereo parallax, so it floats at a real distance. Set it with **3D Depth** and **3D Distance**, or toggle it from the quick bar.

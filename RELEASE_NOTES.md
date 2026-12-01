@@ -1,4 +1,14 @@
-## Rift Play v0.4.3
+## Rift Play v0.5.0
+
+**DualSense, every feature, also in Game Mode**
+- **Game Mode now gets the real DualSense.** Before, Steam Input hid it behind a virtual pad with no adaptive triggers, HD haptics, gyro, touchpad or lightbar. Rift Play now uses the controller directly and leaves out Steam's duplicate. Nothing to set up.
+- **HD haptics over Bluetooth**: real voice-coil haptics from the PS5, not rumble emulation. You can connect the DualSense wirelessly and keep the USB-C port for VITURE glasses.
+- **Adaptive triggers** pass every effect the game sends unchanged (multi-level resistance, weapon triggers, vibrating triggers). They're also sent directly to the controller if Steam is holding on to it.
+
+**Fixed**
+- **Green band at the bottom with 720p streams**: the RP6's hardware decoder adds padding rows to each frame, which are now trimmed.
+
+## Rift Play v0.4.3 (included)
 
 **Quick bar that actually opens**
 - Swipe in from the **top or the bottom** edge of the screen while streaming. It now also works when gamescope (Game Mode) delivers the touchscreen as a mouse, the most likely reason the swipe did nothing before. The starting area is larger too.

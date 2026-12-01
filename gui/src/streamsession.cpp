@@ -578,6 +578,11 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 		haptics_sink.user = this;
 		haptics_sink.frame_cb = HapticsFrameCb;
 		chiaki_session_set_haptics_sink(&session, &haptics_sink);
+		// Rift Play: pick up a DualSense directly, also one paired later on
+		raw_ds_timer = new QTimer(this);
+		connect(raw_ds_timer, &QTimer::timeout, this, &StreamSession::ProbeRawDualSense);
+		raw_ds_timer->start(3000);
+		QTimer::singleShot(1500, this, &StreamSession::ProbeRawDualSense);
 	}
 #if CHIAKI_GUI_ENABLE_STEAMDECK_NATIVE
 	if (connect_info.enable_steamdeck_haptics)
@@ -1847,6 +1852,20 @@ void StreamSession::InitHaptics()
 		CHIAKI_LOGE(log.GetChiakiLog(),"Haptics resampler buf could not be allocated");
 }
 
+// Rift Play: a DualSense on Bluetooth gets its HD haptics through HID
+// reports (USB uses the controller's audio device), and its adaptive triggers
+// are written directly when Steam Input hides it behind a virtual pad.
+void StreamSession::ProbeRawDualSense()
+{
+	// a Bluetooth sender that stopped means the controller went away: start over
+	if(raw_ds.isOpen() && raw_ds.bluetooth() && !raw_ds.hapticsActive())
+		raw_ds.close();
+	if(!raw_ds.isOpen() && !raw_ds.open())
+		return;
+	if(raw_ds.bluetooth() && haptics_output == 0)
+		raw_ds.startHaptics();
+}
+
 void StreamSession::DisconnectHaptics()
 {
 	haptics_retry_generation++;
@@ -1940,6 +1959,8 @@ void StreamSession::ConnectHaptics()
 			continue;
 		}
 		SDL_PauseAudioDevice(haptics_output, 0);
+		if(raw_ds.hapticsActive())
+			QMetaObject::invokeMethod(this, [this]() { raw_ds.close(); }); // USB audio haptics take over
 		CHIAKI_LOGI(log.GetChiakiLog(), "Haptics Audio Device '%s' opened with %d channels @ %d Hz, buffer size %u (driver=%s)", device_name, have.channels, have.freq, have.size, SDL_GetCurrentAudioDriver());
 		QMetaObject::invokeMethod(this, [this]() {
 			const uint8_t clear_effect[10] = { 0 };
@@ -2257,6 +2278,15 @@ void StreamSession::PushHapticsFrame(uint8_t *buf, size_t buf_size)
 	if((buf_size % (2 * sizeof(int16_t))) != 0)
 	{
 		CHIAKI_LOGE(log.GetChiakiLog(), "Haptics audio has invalid size: %zu", buf_size);
+		return;
+	}
+
+	// Rift Play: DualSense on Bluetooth, real HD haptics instead of rumble emulation
+	if(haptics_output == 0 && raw_ds.hapticsActive())
+	{
+		if(ps5_rumble_intensity < 0 || haptic_override < 0.01)
+			return;
+		raw_ds.pushHaptics(reinterpret_cast<const int16_t *>(buf), buf_size / (2 * sizeof(int16_t)), haptic_override);
 		return;
 	}
 
@@ -2605,8 +2635,16 @@ void StreamSession::Event(ChiakiEvent *event)
 			memcpy(data_right, event->trigger_effects.right, 10);
 			uint8_t type_right = event->trigger_effects.type_right;
 			QMetaObject::invokeMethod(this, [this, type_left, data_left, type_right, data_right]() {
+				bool sdl_dualsense = false;
 				for(auto controller : controllers)
+				{
 					controller->SetTriggerEffects(type_left, data_left, type_right, data_right);
+					if((controller->IsDualSense() || controller->IsDualSenseEdge()) && !controller->IsSteamVirtual())
+						sdl_dualsense = true;
+				}
+				// Steam Input (Game Mode) shows a virtual pad: drive the real DualSense directly
+				if(!sdl_dualsense && raw_ds.isOpen())
+					raw_ds.setTriggers(type_left, data_left, type_right, data_right, ControllerManager::GetInstance()->GetDualSenseIntensity());
 			});
 			break;
 		}

@@ -2231,6 +2231,17 @@ static bool map_frame(pl_gpu gpu, pl_tex *tex,
         av_frame_free(&frame);
         return false;
     }
+    // Rift Play: V4L2 decoders (Qualcomm Iris/Venus) hand out frames padded to
+    // their alignment (720p arrives as 1280x736 or more) without the crop, and the
+    // padding rows show up as a green band at the bottom. Every Remote Play
+    // resolution is 16:9, so trim anything taller than that.
+    {
+        const float w = fabsf(pl_rect_w(out_frame->crop));
+        const float h = fabsf(pl_rect_h(out_frame->crop));
+        const float want_h = roundf(w * 9.0f / 16.0f);
+        if (w > 0 && h > want_h + 0.5f && h - want_h <= 128.0f)
+            out_frame->crop.y1 = out_frame->crop.y0 + want_h;
+    }
     if (out_frame->num_planes <= 0) {
         qCInfo(chiakiGui) << "Mapped frame contains no planes, dropping";
         pl_unmap_avframe(gpu, out_frame);
