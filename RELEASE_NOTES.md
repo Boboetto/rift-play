@@ -6,7 +6,7 @@
 
 **Cleaner HD haptics**
 - The console's legacy rumble is no longer sent to the DualSense on top of the HD haptics (directly or through Steam's virtual pad). The game's vibration comes through on its own, without a generic buzz mixed in.
-- A handheld's built-in controls emulated as a "DualSense" (the ArmadaOS controller setting) are no longer mistaken for the real controller. Tip: set the RP6 controls to Xbox when you play with a DualSense.
+- Tip: when you play with a DualSense, set the RP6's own controls to **Xbox** in ArmadaOS. Leave them on DualSense when you play with the RP6 alone.
 
 ## Rift Play v0.5.0 (included)
 

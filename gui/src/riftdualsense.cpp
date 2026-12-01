@@ -7,7 +7,6 @@
 
 #include <QDir>
 #include <QFile>
-#include <QFileInfo>
 #include <QLoggingCategory>
 
 #include <algorithm>
@@ -63,12 +62,6 @@ Node findHidraw()
         const QString text = QString::fromLatin1(uevent.readAll()).toUpper();
         const bool ds = text.contains(QStringLiteral(":0000054C:00000CE6")) || text.contains(QStringLiteral(":0000054C:00000DF2"));
         if (!ds)
-            continue;
-        // a handheld's built-in pad emulated as a DualSense (ArmadaOS / HHD /
-        // InputPlumber "DualSense" mode) is a virtual USB device: not the real one.
-        // (Bluetooth controllers are virtual too, via uhid, so only USB is checked.)
-        const QString real = QFileInfo(dir.filePath(node) + QStringLiteral("/device")).canonicalFilePath();
-        if (text.contains(QStringLiteral("HID_ID=0003:")) && real.contains(QStringLiteral("/virtual/")))
             continue;
         if (text.contains(QStringLiteral("HID_ID=0005:")))
             return {QStringLiteral("/dev/") + node, true};
