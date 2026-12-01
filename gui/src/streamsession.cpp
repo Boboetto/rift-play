@@ -2519,8 +2519,16 @@ void StreamSession::Event(ChiakiEvent *event)
 			uint8_t led_state[3];
 			memcpy(led_state, led_color, 3);
 			QMetaObject::invokeMethod(this, [this, led_state]() {
+				bool sdl_dualsense = false;
 				for(auto controller : controllers)
+				{
 					controller->ChangeLEDColor(led_state);
+					if((controller->IsDualSense() || controller->IsDualSenseEdge()) && !controller->IsSteamVirtual())
+						sdl_dualsense = true;
+				}
+				// Steam Input (Game Mode) shows a virtual pad: light the real DualSense directly
+				if(!sdl_dualsense && raw_ds.isOpen())
+					raw_ds.setLightbar(led_state[0], led_state[1], led_state[2]);
 			});
 			break;
 		}

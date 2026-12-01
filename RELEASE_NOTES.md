@@ -1,4 +1,10 @@
-## Rift Play v0.5.0
+## Rift Play v0.5.1
+
+**DualSense lightbar driven by the game, in Game Mode too**
+- The lightbar shows exactly what the game sends, like on the PS5 (for example red and blue flashing during a police chase). Rift Play adds no effects of its own.
+- If Steam Input is holding the controller, the colour is sent to the DualSense directly, the same way as the adaptive triggers.
+
+## Rift Play v0.5.0 (included)
 
 **DualSense, every feature, also in Game Mode**
 - **Game Mode now gets the real DualSense.** Before, Steam Input hid it behind a virtual pad with no adaptive triggers, HD haptics, gyro, touchpad or lightbar. Rift Play now uses the controller directly and leaves out Steam's duplicate. Nothing to set up.

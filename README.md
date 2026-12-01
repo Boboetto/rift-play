@@ -77,7 +77,7 @@ Other brands can use [XRLinuxDriver](https://github.com/wheaney/XRLinuxDriver): 
 Connect the DualSense over Bluetooth or USB. It works the same in Desktop Mode and in Game Mode, with nothing to configure:
 - **Adaptive triggers**: every effect the game sends (multi-level resistance, weapon triggers, vibrating triggers) is passed through unchanged.
 - **HD haptics, over Bluetooth too**: the PS5's voice-coil haptics, not rumble emulation. That frees the USB-C port for XR glasses.
-- **Gyro, touchpad, lightbar and player LEDs**.
+- **Lightbar driven by the game** (police lights, health and so on), plus gyro, touchpad and player LEDs.
 - In Game Mode Steam Input normally hides the controller behind a virtual pad with none of these features. Rift Play uses the real DualSense directly.
 
 Bluetooth haptics are based on the reverse engineering in [SAxense](https://apps.sdore.me/SAxense) by egormanga (MPL-2.0).

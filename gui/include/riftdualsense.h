@@ -39,6 +39,9 @@ public:
     // adaptive trigger effects as sent by the console (type + 10 parameters)
     bool setTriggers(uint8_t type_left, const uint8_t *data_left, uint8_t type_right, const uint8_t *data_right, uint8_t intensity);
 
+    // lightbar colour as sent by the console (police lights, health, ...)
+    bool setLightbar(uint8_t r, uint8_t g, uint8_t b);
+
     // "bt", "usb" or empty: a DualSense on this machine, regardless of permissions
     static QString connection();
 
@@ -46,6 +49,7 @@ private:
     void run();
     bool sendHaptics(const uint8_t *samples64);
     bool writeReport(const uint8_t *data, size_t len);
+    bool sendEffects(const uint8_t *fx47);
 
     int fd = -1;
     bool is_bt = false;

@@ -134,18 +134,36 @@ bool RiftDualSense::setTriggers(uint8_t type_left, const uint8_t *data_left, uin
     fx[21] = type_left;
     memcpy(fx + 22, data_left, 10);
     fx[36] = intensity;
+    return sendEffects(fx);
+}
+
+bool RiftDualSense::setLightbar(uint8_t red, uint8_t green, uint8_t blue)
+{
+    if (fd < 0)
+        return false;
+    uint8_t fx[47] = {};
+    fx[1] = 0x04;            // enable LED colour
+    fx[44] = red;
+    fx[45] = green;
+    fx[46] = blue;
+    return sendEffects(fx);
+}
+
+// effect block of 47 bytes (SDL's DS5EffectsState_t) in a 0x31 (Bluetooth) or 0x02 (USB) report
+bool RiftDualSense::sendEffects(const uint8_t *fx)
+{
     if (is_bt) {
         uint8_t r[78] = {};
         r[0] = 0x31;
         r[1] = 0x00;  // tag and sequence
         r[2] = 0x10;
-        memcpy(r + 3, fx, sizeof(fx));
+        memcpy(r + 3, fx, 47);
         putCrc(r, sizeof(r));
         return writeReport(r, sizeof(r));
     }
     uint8_t r[48] = {};
     r[0] = 0x02;
-    memcpy(r + 1, fx, sizeof(fx));
+    memcpy(r + 1, fx, 47);
     return writeReport(r, sizeof(r));
 }
 
