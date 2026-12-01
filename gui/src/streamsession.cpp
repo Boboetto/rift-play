@@ -2498,8 +2498,14 @@ void StreamSession::Event(ChiakiEvent *event)
 			uint8_t left_adj = left * rumble_multiplier;
 			uint8_t right_adj = right * rumble_multiplier;
 			QMetaObject::invokeMethod(this, [this, left, right, left_adj, right_adj]() {
+				// Rift Play: when the DualSense plays the HD haptics (USB audio or
+				// Bluetooth reports), the console's legacy rumble on top of them
+				// (directly or through Steam's virtual pad) only muddies them.
+				const bool hd_haptics = haptics_output > 0 || raw_ds.hapticsActive();
 				for(auto controller : controllers)
 				{
+					if(hd_haptics && (controller->IsDualSense() || controller->IsDualSenseEdge()))
+						continue;
 #if CHIAKI_GUI_ENABLE_STEAMDECK_NATIVE
 					if(haptics_handheld < 1 && (controller->IsHandheld() || (sdeck && controller->IsSteamVirtualUnmasked())))
 #else
