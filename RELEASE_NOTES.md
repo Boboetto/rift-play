@@ -1,4 +1,21 @@
-## Rift Play v0.5.2
+## Rift Play v0.6.0
+
+**Simple settings, made for the controller**
+- In the section list, use Up/Down to pick a section, **A** to open it and **B** to go back. B in the list closes the settings.
+- Only what you need is left: **Streaming**, **Display & XR**, **Consoles**, **Remote Play**, **Accounts**.
+- **Streaming presets**: one for home Wi-Fi and one for away from home (internet or mobile data), from **Maximum Quality** to **Maximum Performance**. Defaults: Optimal at home, Maximum Performance away.
+
+**Lower latency, no green band**
+- 720p streams are decoded on the RP6's CPU cores, which skips the hardware decoder's frame queue and adds no delay. That also removes the green band at the bottom of 720p streams, which came from the Qualcomm decoder's 720p frame layout. 1080p stays on the hardware decoder.
+- Maximum Performance (720p, 8 Mbps, upscaled to 1080p on the GPU) is made for playing over a phone hotspot.
+
+**3D fixed**
+- New **3D Side-by-Side** switch, in Display & XR and in the quick bar. In Game Mode the screen stayed at 1920x1080, so the glasses showed each half of the normal picture to one eye. Now each eye gets its own full view: squeezed into its half on a 1920x1080 output, at full resolution when the output really is 3840x1080.
+
+**HDR**
+- The HDR options are gone: the RP6 has no HDR output in this setup. Keep HDR on on the PS5, which converts the picture to SDR for Remote Play by itself. If you had picked an HDR codec, it's switched back to H.265.
+
+## Rift Play v0.5.2 (included)
 
 **DualSense lightbar driven by the game, in Game Mode too**
 - The lightbar shows exactly what the game sends, like on the PS5 (for example red and blue flashing during a police chase). Rift Play adds no effects of its own.

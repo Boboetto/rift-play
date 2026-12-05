@@ -168,6 +168,7 @@ DialogView {
         case 7: item = firstRemoteFocusableItem(); break;
         case 8: item = profile; break;
         case 9: item = presentModeCombo; break;
+        case 10: item = presetHomeCombo; break;
         }
         if (item)
             item.forceActiveFocus(Qt.TabFocusReason);
@@ -184,6 +185,7 @@ DialogView {
         case 7: return remoteFlick;
         case 8: return configFlick;
         case 9: return riftFlick;
+        case 10: return presetFlick;
         default: return null;
         }
     }
@@ -201,9 +203,29 @@ DialogView {
             return portGuessSocketSlider;
         return remoteFlick;
     }
+    // Rift Play: two-level navigation for controllers. In the section list Up/Down
+    // choose a section and A (Return) enters it; inside a section B (Escape)
+    // goes back to the list. B in the list closes the settings.
+    property bool inSection: false
+    function enterSection() {
+        inSection = true;
+        focusCurrentTabFirstItem();
+        Qt.callLater(ensureActiveFocusVisible);
+    }
+    function leaveSection() {
+        inSection = false;
+        sectionList.forceActiveFocus(Qt.TabFocusReason);
+    }
+    Component.onCompleted: Qt.callLater(leaveSection)
+
     Keys.onPressed: (event) => {
         if (event.modifiers)
             return;
+        if (event.key === Qt.Key_Escape && inSection) {
+            leaveSection();
+            event.accepted = true;
+            return;
+        }
         switch (event.key) {
         case Qt.Key_PageUp:
             bar.decrementCurrentIndex();
@@ -252,7 +274,7 @@ DialogView {
         Item {
             // keeps the old TabBar API (currentIndex / increment / decrement) used by the key handlers
             id: bar
-            property int currentIndex: 9
+            property int currentIndex: 10
             readonly property int orderPos: {
                 for (let i = 0; i < sectionModel.length; ++i)
                     if (sectionModel[i].index === currentIndex)
@@ -266,16 +288,11 @@ DialogView {
                 currentIndex = sectionModel[Math.max(0, orderPos - 1)].index;
             }
             readonly property var sectionModel: [
-                { index: 9, glyph: "◐", name: qsTr("Display & XR"), sub: qsTr("120 Hz, OLED, XR glasses, PS button") },
-                { index: 0, glyph: "⚙", name: qsTr("General"), sub: qsTr("Disconnect, suspend, stream menu") },
-                { index: 1, glyph: "▣", name: qsTr("Video"), sub: qsTr("Decoder, picture quality, upscaling") },
-                { index: 2, glyph: "⇅", name: qsTr("Stream"), sub: qsTr("Resolution, frame rate, bitrate") },
-                { index: 3, glyph: "♪", name: qsTr("Audio & Wi-Fi"), sub: qsTr("Output, microphone, network") },
-                { index: 4, glyph: "▤", name: qsTr("Consoles"), sub: qsTr("Registered PS5 and PS4") },
-                { index: 5, glyph: "⌨", name: qsTr("Keyboard"), sub: qsTr("Key mapping") },
-                { index: 6, glyph: "◎", name: qsTr("Controllers"), sub: qsTr("Mapping, haptics, motion") },
-                { index: 7, glyph: "☁", name: qsTr("Remote Play"), sub: qsTr("PSN sign-in, play away from home") },
-                { index: 8, glyph: "☰", name: qsTr("Profiles & Config"), sub: qsTr("Profiles, import, export, about") }
+                { index: 10, glyph: "⇅", name: qsTr("Streaming"), sub: qsTr("Quality presets for home and away") },
+                { index: 9, glyph: "◐", name: qsTr("Display & XR"), sub: qsTr("120 Hz, OLED, XR glasses, 3D, PS button") },
+                { index: 4, glyph: "▤", name: qsTr("Consoles"), sub: qsTr("Register your PS5 or PS4") },
+                { index: 7, glyph: "☁", name: qsTr("Remote Play"), sub: qsTr("PSN sign-in: play and wake up away from home") },
+                { index: 8, glyph: "☰", name: qsTr("Accounts"), sub: qsTr("One profile per PSN account, about") }
             ]
         }
 
@@ -305,15 +322,24 @@ DialogView {
                 clip: true
                 spacing: 4
                 interactive: contentHeight > height
+                activeFocusOnTab: true
+                keyNavigationEnabled: false
+                onActiveFocusChanged: if (activeFocus) dialog.inSection = false
+                Keys.onUpPressed: bar.decrementCurrentIndex()
+                Keys.onDownPressed: bar.incrementCurrentIndex()
+                Keys.onReturnPressed: dialog.enterSection()
+                Keys.onEnterPressed: dialog.enterSection()
+                Keys.onSpacePressed: dialog.enterSection()
+                Keys.onRightPressed: dialog.enterSection()
                 model: bar.sectionModel
                 currentIndex: bar.orderPos
                 highlightMoveDuration: 160
                 highlightFollowsCurrentItem: true
                 highlight: Rectangle {
                     radius: 14
-                    color: "#2a8a6cff"
-                    border.color: "#998a6cff"
-                    border.width: 1
+                    color: sectionList.activeFocus ? "#3d8a6cff" : "#1f8a6cff"
+                    border.color: sectionList.activeFocus ? "#ffb48cff" : "#668a6cff"
+                    border.width: sectionList.activeFocus ? 2 : 1
                     Rectangle {
                         anchors {
                             left: parent.left
@@ -335,7 +361,10 @@ DialogView {
                     height: 66
                     focusPolicy: Qt.NoFocus
                     background: Item { }
-                    onClicked: bar.currentIndex = modelData.index
+                    onClicked: {
+                        bar.currentIndex = modelData.index;
+                        dialog.enterSection();
+                    }
                     contentItem: RowLayout {
                         spacing: 14
                         Label {
@@ -377,23 +406,11 @@ DialogView {
                     margins: 16
                 }
                 spacing: 8
-                Image {
-                    Layout.preferredWidth: 26
-                    Layout.preferredHeight: 26
-                    sourceSize: Qt.size(52, 52)
-                    source: "qrc:/icons/l1.svg"
-                }
-                Image {
-                    Layout.preferredWidth: 26
-                    Layout.preferredHeight: 26
-                    sourceSize: Qt.size(52, 52)
-                    source: "qrc:/icons/r1.svg"
-                }
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("Switch section")
-                    font.pixelSize: 13
-                    color: "#8f8aa8"
+                    text: dialog.inSection ? qsTr("B   Back to sections") : qsTr("A   Open      B   Close")
+                    font.pixelSize: 14
+                    color: "#b8b3cc"
                 }
             }
         }
@@ -439,8 +456,10 @@ DialogView {
             }
             currentIndex: bar.currentIndex
             onCurrentIndexChanged: {
-                dialog.focusCurrentTabFirstItem()
-                Qt.callLater(dialog.ensureActiveFocusVisible)
+                if (dialog.inSection) {
+                    dialog.focusCurrentTabFirstItem()
+                    Qt.callLater(dialog.ensureActiveFocusVisible)
+                }
             }
 
             Item {
@@ -3197,15 +3216,6 @@ DialogView {
                             }
                         }
 
-                        SettingRow {
-                            title: qsTr("Animated Background")
-                            description: qsTr("Flowing particles on the home screen. Turn it off to save some battery.")
-                            C.CheckBox {
-                                checked: Chiaki.settings.animatedBackground
-                                onToggled: Chiaki.settings.animatedBackground = checked
-                            }
-                        }
-
                         SectionTitle { text: qsTr("XR Glasses") }
 
                         Rectangle {
@@ -3358,8 +3368,8 @@ DialogView {
                         }
 
                         SettingRow {
-                            title: qsTr("3D Depth")
-                            description: qsTr("When the glasses are switched to 3D side-by-side (3840x1080), the screen gets real stereo depth and floats further away. Use the glasses' own 3D toggle.")
+                            title: qsTr("3D Side-by-Side")
+                            description: qsTr("Switch the glasses to 3D mode too. Each eye gets its own view and the screen floats at a real distance.")
                             C.CheckBox {
                                 checked: Chiaki.settings.xrStereo
                                 onToggled: {
@@ -3371,7 +3381,7 @@ DialogView {
 
                         SettingRow {
                             title: qsTr("3D Distance")
-                            description: qsTr("How far behind the glasses the screen floats in 3D mode.")
+                            description: qsTr("How far away the screen floats in 3D. 0 is flat.")
                             RowLayout {
                                 spacing: 12
                                 C.Slider {
@@ -3412,37 +3422,123 @@ DialogView {
                             title: qsTr("Touch Quick Bar")
                             description: qsTr("Swipe in from the top or bottom edge while streaming for PS, Create, Options, Touchpad, Picture, Menu and Exit. Never triggered by game buttons.")
                             C.CheckBox {
+                                lastInFocusChain: true
                                 checked: Chiaki.settings.touchQuickBarEnabled
                                 onToggled: Chiaki.settings.touchQuickBarEnabled = checked
                             }
                         }
+                    }
+                }
+            }
 
-                        SectionTitle { text: qsTr("Picture & Network") }
+            Item {
+                // Streaming presets (Rift Play)
+                id: presetPage
+                readonly property var names: [qsTr("Maximum Quality"), qsTr("Optimal"), qsTr("Balanced"), qsTr("Maximum Performance")]
+                readonly property var specs: [
+                    qsTr("1080p · 60 fps · 30 Mbps"),
+                    qsTr("1080p · 60 fps · 20 Mbps"),
+                    qsTr("720p · 60 fps · 12 Mbps, upscaled to 1080p"),
+                    qsTr("720p · 60 fps · 8 Mbps, upscaled to 1080p")
+                ]
+                readonly property var notes: [
+                    qsTr("Sharpest picture. Needs strong 5 GHz Wi-Fi close to the router."),
+                    qsTr("Recommended at home on 5 GHz Wi-Fi."),
+                    qsTr("Lower latency. For weaker Wi-Fi or a good 5G connection."),
+                    qsTr("Lowest latency and data use (about 3.6 GB per hour). For a phone hotspot.")
+                ]
+                readonly property var resolutions: [4, 4, 3, 3]
+                readonly property var bitrates: [30000, 20000, 12000, 8000]
+
+                function apply(preset, away) {
+                    const res = resolutions[preset];
+                    const br = bitrates[preset];
+                    if (away) {
+                        Chiaki.settings.resolutionRemotePS5 = res;
+                        Chiaki.settings.fpsRemotePS5 = 60;
+                        Chiaki.settings.bitrateRemotePS5 = br;
+                        Chiaki.settings.codecRemotePS5 = 1;
+                        Chiaki.settings.resolutionRemotePS4 = res;
+                        Chiaki.settings.fpsRemotePS4 = 60;
+                        Chiaki.settings.bitrateRemotePS4 = br;
+                    } else {
+                        Chiaki.settings.resolutionLocalPS5 = res;
+                        Chiaki.settings.fpsLocalPS5 = 60;
+                        Chiaki.settings.bitrateLocalPS5 = br;
+                        Chiaki.settings.codecLocalPS5 = 1;
+                        Chiaki.settings.resolutionLocalPS4 = res;
+                        Chiaki.settings.fpsLocalPS4 = 60;
+                        Chiaki.settings.bitrateLocalPS4 = br;
+                    }
+                    // FSR / FSRCNNX upscaling for 720p streams; a 1080p stream on the
+                    // 1080p panel isn't scaled, so the same picture preset fits both
+                    Chiaki.settings.videoPreset = ChiakiWindow.VideoPreset.HighQualitySpatial;
+                    Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.HighQualitySpatial;
+                }
+
+                Flickable {
+                    id: presetFlick
+                    anchors {
+                        fill: parent
+                        topMargin: 16
+                        bottomMargin: 16
+                    }
+                    clip: true
+                    contentWidth: width
+                    contentHeight: presetLayout.height + 24
+                    flickableDirection: Flickable.AutoFlickIfNeeded
+                    ScrollBar.vertical: ScrollBar {
+                        policy: ScrollBar.AsNeeded
+                    }
+
+                    ColumnLayout {
+                        id: presetLayout
+                        x: 22
+                        width: Math.min(presetFlick.width - 44, 1100)
+                        spacing: 10
+
+                        SectionTitle { text: qsTr("At home") }
 
                         SettingRow {
-                            title: qsTr("Wi-Fi Saver")
-                            description: qsTr("Streams at 720p and upscales to 1080p on the GPU. Smoother on weak Wi-Fi.")
-                            C.CheckBox {
-                                checked: Chiaki.settings.wifiSaver
-                                onToggled: {
-                                    const on = checked;
-                                    Chiaki.settings.wifiSaver = on;
-                                    Chiaki.settings.resolutionLocalPS5 = on ? 3 : 4;
-                                    Chiaki.settings.bitrateLocalPS5 = 0;
-                                    Chiaki.settings.videoPreset = on ? ChiakiWindow.VideoPreset.HighQualitySpatial : ChiakiWindow.VideoPreset.HighQuality;
-                                    Chiaki.window.videoPreset = Chiaki.settings.videoPreset;
+                            title: qsTr("Home Wi-Fi")
+                            description: presetPage.specs[presetHomeCombo.currentIndex] + "\n" + presetPage.notes[presetHomeCombo.currentIndex]
+                            C.ComboBox {
+                                id: presetHomeCombo
+                                Layout.preferredWidth: 330
+                                model: presetPage.names
+                                currentIndex: Chiaki.settings.riftPresetHome
+                                onActivated: index => {
+                                    Chiaki.settings.riftPresetHome = index;
+                                    presetPage.apply(index, false);
                                 }
                             }
                         }
 
+                        SectionTitle { text: qsTr("Away from home") }
+
                         SettingRow {
-                            title: qsTr("TV Quality Boost")
-                            description: qsTr("Uses the strongest upscaler automatically on a 4K TV.")
-                            C.CheckBox {
+                            title: qsTr("Internet / mobile data")
+                            description: presetPage.specs[presetAwayCombo.currentIndex] + "\n" + presetPage.notes[presetAwayCombo.currentIndex]
+                            C.ComboBox {
+                                id: presetAwayCombo
+                                Layout.preferredWidth: 330
                                 lastInFocusChain: true
-                                checked: Chiaki.settings.autoTvBoost
-                                onToggled: Chiaki.settings.autoTvBoost = checked
+                                model: presetPage.names
+                                currentIndex: Chiaki.settings.riftPresetAway
+                                onActivated: index => {
+                                    Chiaki.settings.riftPresetAway = index;
+                                    presetPage.apply(index, true);
+                                }
                             }
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 12
+                            wrapMode: Text.WordWrap
+                            font.pixelSize: 14
+                            color: "#a7a2c2"
+                            text: qsTr("Every preset streams in H.265 at 60 fps with the RP6's low-latency path: 720p streams are decoded on the CPU (no hardware queue) and upscaled on the GPU. Leave HDR on on the PS5: it converts the picture to SDR for Remote Play by itself.")
                         }
                     }
                 }

@@ -5417,9 +5417,11 @@ void QmlMainWindow::refreshXrState()
         head_tracker.recenter();
     xr_head_mode.store(head_mode);
     xr_render_active.store(active);
-    const float new_shift = settings->GetXrStereo() ? qBound(0, settings->GetXrStereoDepth(), 100) / 100.0f * 0.025f : 0.0f;
-    const bool stereo_changed = new_shift != xr_stereo_shift.load();
+    const float new_shift = qBound(0, settings->GetXrStereoDepth(), 100) / 100.0f * 0.025f;
+    const bool new_sbs = active && settings->GetXrStereo();
+    const bool stereo_changed = new_shift != xr_stereo_shift.load() || new_sbs != xr_sbs_forced.load();
     xr_stereo_shift.store(new_shift);
+    xr_sbs_forced.store(new_sbs);
     const bool state_changed = active != xr_active;
     if (state_changed) {
         xr_active = active;
@@ -7590,9 +7592,16 @@ void QmlMainWindow::render()
     pl_tex rift_sbs_fbo = nullptr;
     if (hint_frame && xr_render_active.load(std::memory_order_relaxed) && sw_frame.fbo) {
         const int fw = sw_frame.fbo->params.w, fh = sw_frame.fbo->params.h;
-        if (fh > 0 && fw >= fh * 3) {
+        // full SBS: the output really is 3840x1080 (one 1920x1080 view per eye).
+        // half SBS: 3D switched on but the output stays 16:9 (Game Mode keeps
+        // 1920x1080): each eye is rendered at 16:9 and squeezed into its half,
+        // the glasses stretch it back.
+        const bool full_sbs = fh > 0 && fw >= fh * 3;
+        const bool half_sbs = !full_sbs && fh > 0 && xr_sbs_forced.load(std::memory_order_relaxed);
+        if (full_sbs || half_sbs) {
+            const int eye_w = full_sbs ? fw / 2 : fw;
             struct pl_tex_params eye_params = {};
-            eye_params.w = fw / 2;
+            eye_params.w = eye_w;
             eye_params.h = fh;
             eye_params.format = sw_frame.fbo->params.format;
             eye_params.renderable = true;
@@ -7601,11 +7610,11 @@ void QmlMainWindow::render()
             if (pl_tex_recreate(placeboGpu(), &rift_eye_tex, &eye_params)) {
                 rift_sbs_fbo = sw_frame.fbo;
                 target_frame.planes[0].texture = rift_eye_tex;
-                target_frame.crop = {0, 0, float(fw / 2), float(fh)};
-                overlay_part.dst = {0, 0, float(fw / 2), float(fh)};
-                if (!rift_sbs_logged) {
-                    rift_sbs_logged = true;
-                    qCInfo(chiakiGui) << "XR 3D side-by-side output" << fw << "x" << fh;
+                target_frame.crop = {0, 0, float(eye_w), float(fh)};
+                overlay_part.dst = {0, 0, float(eye_w), float(fh)};
+                if (rift_sbs_logged != (full_sbs ? 1 : 2)) {
+                    rift_sbs_logged = full_sbs ? 1 : 2;
+                    qCInfo(chiakiGui) << "XR 3D side-by-side output" << fw << "x" << fh << (full_sbs ? "full" : "half");
                 }
             }
         }
@@ -7925,36 +7934,48 @@ void QmlMainWindow::riftCopyEyes(pl_tex fbo, const struct pl_frame &eye_frame)
 {
     pl_gpu gpu = placeboGpu();
     const int ew = rift_eye_tex->params.w, h = rift_eye_tex->params.h;
+    const int half = fbo->params.w / 2;
+    const float scale = float(half) / float(ew); // 1 for full SBS, 0.5 for half SBS
     const int d = qBound(0, int(lroundf(xr_stereo_shift.load(std::memory_order_relaxed) * ew)), ew / 4);
-    const bool blit = fbo->params.blit_dst && rift_eye_tex->params.blit_src;
+    const bool blit = scale > 0.999f && fbo->params.blit_dst && rift_eye_tex->params.blit_src;
     if (blit) {
         const float black[4] = {0, 0, 0, 1};
         pl_tex_clear(gpu, fbo, black);
+    } else {
+        // clear the whole swapchain image (the parallax leaves uncovered strips)
+        struct pl_frame clr = eye_frame;
+        clr.planes[0].texture = fbo;
+        clr.num_overlays = 0;
+        clr.crop = {0, 0, float(fbo->params.w), float(fbo->params.h)};
+        struct pl_render_params cp = pl_render_fast_params;
+        pl_render_image(placebo_renderer, nullptr, &clr, &cp);
     }
     for (int eye = 0; eye < 2; eye++) {
-        // src columns [sx0, sx1) of the eye go to columns [dx0, dx0 + width) of the fbo
+        // the left view moves left and the right view moves right (uncrossed
+        // parallax): src columns [sx0, sx1) of the eye land at eye column sx0 + shift
         const int shift = eye == 0 ? -d : d;
         const int sx0 = qMax(0, -shift), sx1 = qMin(ew, ew - shift);
-        const int dx0 = eye * ew + sx0 + shift;
+        const float dx0 = eye * half + (sx0 + shift) * scale;
+        const float dw = (sx1 - sx0) * scale;
         if (blit) {
             struct pl_tex_blit_params bp = {};
             bp.src = rift_eye_tex;
             bp.dst = fbo;
             bp.src_rc = {sx0, 0, 0, sx1, h, 1};
-            bp.dst_rc = {dx0, 0, 0, dx0 + (sx1 - sx0), h, 1};
+            bp.dst_rc = {int(dx0), 0, 0, int(dx0) + (sx1 - sx0), h, 1};
             bp.sample_mode = PL_TEX_SAMPLE_NEAREST;
             pl_tex_blit(gpu, &bp);
         } else {
-            // no blit support on the swapchain: 1:1 copy through the renderer
+            // through the renderer: scales the 16:9 eye into its half with a proper downscaler
             struct pl_frame src = eye_frame;
             src.num_overlays = 0;
             src.crop = {float(sx0), 0, float(sx1), float(h)};
             struct pl_frame dst = eye_frame;
             dst.planes[0].texture = fbo;
             dst.num_overlays = 0;
-            dst.crop = {float(dx0), 0, float(dx0 + (sx1 - sx0)), float(h)};
-            struct pl_render_params rp = pl_render_fast_params;
-            rp.border = eye == 0 ? PL_CLEAR_COLOR : PL_CLEAR_SKIP;
+            dst.crop = {dx0, 0, dx0 + dw, float(h)};
+            struct pl_render_params rp = pl_render_default_params;
+            rp.border = PL_CLEAR_SKIP;
             pl_render_image(placebo_renderer, &src, &dst, &rp);
         }
     }

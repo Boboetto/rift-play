@@ -44,7 +44,7 @@ Rift Play is a remote play client built specifically for that combination.
 | XR glasses | — | ✅ floating virtual screen · built-in VITURE head tracking (anchored / smooth follow) |
 | DualSense in Steam Game Mode | Steam's virtual pad only (no triggers, HD haptics, gyro, touchpad) | ✅ the real DualSense, every feature |
 | DualSense HD haptics over Bluetooth | rumble emulation | ✅ real voice-coil haptics |
-| Settings | tab bar | ✅ sidebar sections, console-style |
+| Settings | tab bar, dozens of options | ✅ 5 sections, quality presets for home and away, A/B controller navigation |
 | Installs alongside the Flathub version | — | ✅ separate app ID |
 
 ### Roadmap
@@ -71,6 +71,14 @@ Black is see-through on these glasses, so the game floats in front of you as a v
 **VITURE head tracking is built in.** Rift Play reads the glasses' motion sensor directly over USB, so there's no driver or plugin to install. Full 3DoF: the screen stays fixed in space all the way around you (360°), stays level when you tilt your head, and follows the glasses' optics. Choose **Anchored** or **Smooth Follow**, and use **Recenter** in the quick bar (swipe in from the top or bottom edge).
 The first time, Linux needs a udev rule so apps can read the sensor. *Settings → Display & XR* shows the one-line command, with a Copy button.
 Other brands can use [XRLinuxDriver](https://github.com/wheaney/XRLinuxDriver): Rift Play reads the head pose it publishes.
+
+### Playing away from home (phone hotspot)
+
+1. Sign in with PSN in *Settings → Remote Play*. Your console then shows up as "Available via PSN".
+2. On the PS5, open *Settings → System → Power Saving → Features Available in Rest Mode* and turn on **Stay Connected to the Internet** and **Enable Turning On PS5 from Network**. Rift Play can then wake the console from rest mode while you're away.
+3. *Settings → Streaming → Away from home*: **Maximum Performance** (720p, 8 Mbps, about 3.6 GB per hour) gives the lowest latency on mobile data.
+
+More than one PSN account on the PS5: create one profile per account in *Settings → Accounts* and register the console from each. If a PS5 user has a login passcode, Rift Play asks for it (or remembers it as the console PIN).
 
 ### DualSense
 

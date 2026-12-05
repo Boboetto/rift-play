@@ -487,8 +487,14 @@ class Settings : public QObject
 		int GetXrHeadTracking() const          { return settings.value("settings/xr_head_tracking", 1).toInt(); }
 		void SetXrHeadTracking(int mode)       { settings.setValue("settings/xr_head_tracking", mode); }
 		// 3D side-by-side (glasses in 3840x1080 mode): stereo depth for the virtual screen
-		bool GetXrStereo() const               { return settings.value("settings/xr_stereo", true).toBool(); }
-		void SetXrStereo(bool on)              { settings.setValue("settings/xr_stereo", on); }
+		// 3D side-by-side switched on (renders half SBS when the output stays 16:9)
+		bool GetXrStereo() const               { return settings.value("settings/xr_sbs", false).toBool(); }
+		void SetXrStereo(bool on)              { settings.setValue("settings/xr_sbs", on); }
+		// streaming quality presets: 0 maximum quality, 1 optimal, 2 balanced, 3 maximum performance
+		int GetRiftPresetHome() const          { return settings.value("settings/rift_preset_home", 1).toInt(); }
+		void SetRiftPresetHome(int p)          { settings.setValue("settings/rift_preset_home", p); }
+		int GetRiftPresetAway() const          { return settings.value("settings/rift_preset_away", 3).toInt(); }
+		void SetRiftPresetAway(int p)          { settings.setValue("settings/rift_preset_away", p); }
 		int GetXrStereoDepth() const           { return settings.value("settings/xr_stereo_depth", 40).toInt(); }
 		void SetXrStereoDepth(int depth)       { settings.setValue("settings/xr_stereo_depth", depth); }
 		bool GetAnimatedBackground() const;
