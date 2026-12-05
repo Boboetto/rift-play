@@ -342,7 +342,8 @@ private:
     std::atomic<bool> xr_render_active{false};
     std::atomic<float> xr_stereo_shift{0}; // per-eye parallax, fraction of the eye width
     pl_tex rift_eye_tex = nullptr;          // one eye, copied into both halves in 3D SBS mode
-    bool rift_sbs_logged = false;
+    int rift_sbs_logged = 0;
+    std::atomic<bool> xr_sbs_forced{false}; // 3D switched on by the user (half SBS on 16:9 outputs)
     RiftHeadTracker head_tracker;
     float head_follow_yaw = 0.0f;
     float head_follow_pitch = 0.0f;

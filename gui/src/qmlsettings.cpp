@@ -80,6 +80,14 @@ QmlSettings::QmlSettings(Settings *settings, QObject *parent)
 
     connect(settings, &Settings::RegisteredHostsUpdated, this, &QmlSettings::registeredHostsChanged);
     connect(settings, &Settings::ProfilesUpdated, this, &QmlSettings::profilesChanged);
+
+    // Rift Play: HDR streams can't be shown on the RP6 (no HDR output path, and
+    // the 10-bit hardware decode is unreliable). The PS5 tone-maps to SDR itself,
+    // so an HDR codec chosen in an older version goes back to H.265.
+    if (settings->GetCodecLocalPS5() == CHIAKI_CODEC_H265_HDR)
+        settings->SetCodecLocalPS5(CHIAKI_CODEC_H265);
+    if (settings->GetCodecRemotePS5() == CHIAKI_CODEC_H265_HDR)
+        settings->SetCodecRemotePS5(CHIAKI_CODEC_H265);
 }
 
 bool QmlSettings::remotePlayAsk() const

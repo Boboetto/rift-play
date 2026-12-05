@@ -100,6 +100,8 @@ class QmlSettings : public QObject
     Q_PROPERTY(int xrScreenSize READ xrScreenSize WRITE setXrScreenSize NOTIFY xrScreenSizeChanged)
     Q_PROPERTY(int xrScreenOffset READ xrScreenOffset WRITE setXrScreenOffset NOTIFY xrScreenOffsetChanged)
     Q_PROPERTY(int xrHeadTracking READ xrHeadTracking WRITE setXrHeadTracking NOTIFY xrHeadTrackingChanged)
+    Q_PROPERTY(int riftPresetHome READ riftPresetHome WRITE setRiftPresetHome NOTIFY riftPresetHomeChanged)
+    Q_PROPERTY(int riftPresetAway READ riftPresetAway WRITE setRiftPresetAway NOTIFY riftPresetAwayChanged)
     Q_PROPERTY(bool xrStereo READ xrStereo WRITE setXrStereo NOTIFY xrStereoChanged)
     Q_PROPERTY(int xrStereoDepth READ xrStereoDepth WRITE setXrStereoDepth NOTIFY xrStereoDepthChanged)
     Q_PROPERTY(bool animatedBackground READ animatedBackground WRITE setAnimatedBackground NOTIFY animatedBackgroundChanged)
@@ -604,6 +606,10 @@ public:
     void setXrScreenOffset(int value);
     int xrHeadTracking() const;
     void setXrHeadTracking(int value);
+    int riftPresetHome() const { return settings->GetRiftPresetHome(); }
+    void setRiftPresetHome(int p) { settings->SetRiftPresetHome(p); emit riftPresetHomeChanged(); }
+    int riftPresetAway() const { return settings->GetRiftPresetAway(); }
+    void setRiftPresetAway(int p) { settings->SetRiftPresetAway(p); emit riftPresetAwayChanged(); }
     bool xrStereo() const;
     void setXrStereo(bool value);
     int xrStereoDepth() const;
@@ -747,6 +753,8 @@ signals:
     void xrScreenOffsetChanged();
     void xrHeadTrackingChanged();
     void xrStereoChanged();
+    void riftPresetHomeChanged();
+    void riftPresetAwayChanged();
     void xrStereoDepthChanged();
     void streamMenuShortcut1Changed();
     void streamMenuShortcut2Changed();
