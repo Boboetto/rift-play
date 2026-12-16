@@ -3457,7 +3457,7 @@ DialogView {
                         Chiaki.settings.resolutionRemotePS5 = res;
                         Chiaki.settings.fpsRemotePS5 = 60;
                         Chiaki.settings.bitrateRemotePS5 = br;
-                        Chiaki.settings.codecRemotePS5 = 1;
+                        Chiaki.settings.codecRemotePS5 = Chiaki.settings.riftHdr ? 2 : 1;
                         Chiaki.settings.resolutionRemotePS4 = res;
                         Chiaki.settings.fpsRemotePS4 = 60;
                         Chiaki.settings.bitrateRemotePS4 = br;
@@ -3465,7 +3465,7 @@ DialogView {
                         Chiaki.settings.resolutionLocalPS5 = res;
                         Chiaki.settings.fpsLocalPS5 = 60;
                         Chiaki.settings.bitrateLocalPS5 = br;
-                        Chiaki.settings.codecLocalPS5 = 1;
+                        Chiaki.settings.codecLocalPS5 = Chiaki.settings.riftHdr ? 2 : 1;
                         Chiaki.settings.resolutionLocalPS4 = res;
                         Chiaki.settings.fpsLocalPS4 = 60;
                         Chiaki.settings.bitrateLocalPS4 = br;
@@ -3522,7 +3522,6 @@ DialogView {
                             C.ComboBox {
                                 id: presetAwayCombo
                                 Layout.preferredWidth: 330
-                                lastInFocusChain: true
                                 model: presetPage.names
                                 currentIndex: Chiaki.settings.riftPresetAway
                                 onActivated: index => {
@@ -3532,13 +3531,20 @@ DialogView {
                             }
                         }
 
-                        Label {
-                            Layout.fillWidth: true
-                            Layout.topMargin: 12
-                            wrapMode: Text.WordWrap
-                            font.pixelSize: 14
-                            color: "#a7a2c2"
-                            text: qsTr("Every preset streams in H.265 at 60 fps with the RP6's low-latency path: 720p streams are decoded on the CPU (no hardware queue) and upscaled on the GPU. Leave HDR on on the PS5: it converts the picture to SDR for Remote Play by itself.")
+                        SectionTitle { text: qsTr("Picture") }
+
+                        SettingRow {
+                            title: qsTr("HDR")
+                            description: qsTr("PS5 only. Needs HDR on in the PS5's settings and an HDR screen; on other screens the picture is converted to SDR. Decoded on the CPU, so it uses more battery.")
+                            C.CheckBox {
+                                lastInFocusChain: true
+                                checked: Chiaki.settings.riftHdr
+                                onToggled: {
+                                    Chiaki.settings.riftHdr = checked;
+                                    Chiaki.settings.codecLocalPS5 = checked ? 2 : 1;
+                                    Chiaki.settings.codecRemotePS5 = checked ? 2 : 1;
+                                }
+                            }
                         }
                     }
                 }

@@ -1094,13 +1094,17 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
 #endif
     }
     fallbackVulkanDecoderForOpenGL();
-    // Rift Play: up to 720p the Cortex-X3/A715 cores decode in a few ms with no
-    // frame queue, which is lower latency than the V4L2 mem2mem decoder. It also
-    // avoids the Qualcomm decoder's 720p plane layout (green band at the bottom).
-    if (session_info.hw_decoder == CHIAKI_FFMPEG_DECODER_V4L2M2M && session_info.video_profile.height <= 720)
+    // Rift Play: up to 720p the CPU cores decode in a few ms with no frame queue,
+    // which is lower latency than the V4L2 mem2mem decoder. HDR always goes to the
+    // CPU: FFmpeg's V4L2 wrapper only maps 8-bit NV12, so 10-bit frames fail there.
+    if (session_info.hw_decoder == CHIAKI_FFMPEG_DECODER_V4L2M2M)
     {
-        qCInfo(chiakiGui) << "Stream is" << session_info.video_profile.height << "p: software decoding (lower latency than v4l2m2m)";
-        session_info.hw_decoder.clear();
+        const bool hdr_stream = session_info.video_profile.codec == CHIAKI_CODEC_H265_HDR;
+        if (hdr_stream || session_info.video_profile.height <= 720)
+        {
+            qCInfo(chiakiGui) << "Software decoding instead of v4l2m2m:" << session_info.video_profile.height << "p hdr" << hdr_stream;
+            session_info.hw_decoder.clear();
+        }
     }
     if (session_info.hw_decoder == "vulkan") {
         session_info.hw_device_ctx = window->vulkanHwDeviceCtx();

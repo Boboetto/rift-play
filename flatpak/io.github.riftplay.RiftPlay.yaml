@@ -257,6 +257,40 @@ modules:
     build-commands:
       - ln -s /usr/lib/$(uname -m)-linux-gnu/libvulkan.so.1 /app/lib/libvulkan.so
 
+  # Gamescope's Vulkan layer, needed for HDR (and direct presentation without
+  # XWayland copies) in Steam Game Mode. On x86_64 the host's own layer is used
+  # (see the chiaki-ng module); on ARM it is built here against the runtime.
+  - name: gamescope-wsi-layer
+    only-arches:
+      - aarch64
+    buildsystem: meson
+    config-opts:
+      - -Dforce_fallback_for=stb,libliftoff,vkroots
+      - -Denable_gamescope=false
+      - -Denable_gamescope_wsi_layer=true
+      - -Denable_openvr_support=false
+      - -Denable_tests=false
+      - -Denable_zenity=false
+      - -Dpipewire=disabled
+    sources:
+      - type: git
+        url: https://github.com/ValveSoftware/gamescope.git
+        tag: 3.16.31
+        commit: 6867f509874f9bc52e12d6f4c4596cdf0d5be6b4
+      - type: archive
+        url: https://github.com/nothings/stb/archive/5736b15f7ea0ffb08dd38af21067c314d6a3aae9/stb.tar.gz
+        sha256: d00921d49b06af62aa6bfb97c1b136bec661dd11dd4eecbcb0da1f6da7cedb4c
+        dest: subprojects/stb
+      - type: archive
+        url: https://github.com/g-truc/glm/archive/0af55ccecd98d4e5a8d1fad7de25ba429d60e863/glm.tar.gz
+        sha256: e7f187d83523f505eb38dd25d297ea6c0d4ed856d733e808f18253f5a8fa88a0
+        dest: subprojects/glm
+      - type: shell
+        commands:
+          - meson subprojects packagefiles --apply
+    cleanup:
+      - /share/gamescope
+
   - name: chiaki-ng
     buildsystem: cmake-ninja
     builddir: true
