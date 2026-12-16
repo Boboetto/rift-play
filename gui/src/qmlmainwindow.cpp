@@ -2200,6 +2200,71 @@ static void placebo_log_cb(void *user, pl_log_level level, const char *msg)
     }
 }
 
+// Rift Play: rows at the bottom of a CPU-visible frame that hold no picture.
+// Y = U = V = 0 can't appear in real limited-range video and is shown as solid
+// green, so such rows are padding or were never decoded.
+static int riftEmptyBottomRows(const AVFrame *frame)
+{
+    const bool nv12 = frame->format == AV_PIX_FMT_NV12;
+    const bool yuv420 = frame->format == AV_PIX_FMT_YUV420P || frame->format == AV_PIX_FMT_YUVJ420P;
+    const bool yuv420p10 = frame->format == AV_PIX_FMT_YUV420P10LE;
+    if ((!nv12 && !yuv420 && !yuv420p10) || !frame->data[0] || !frame->data[1] || (!nv12 && !frame->data[2]))
+        return 0;
+    const int bytes = yuv420p10 ? 2 : 1;
+    const int chroma_w = frame->width / 2, chroma_h = frame->height / 2;
+    auto zero = [](const uint8_t *p, int n) {
+        for (int i = 0; i < n; i++)
+            if (p[i])
+                return false;
+        return true;
+    };
+    int rows = 0;
+    for (int y = chroma_h - 1; y >= 0 && rows < 128; y--, rows += 2) {
+        bool empty = true;
+        for (int i = 0; i < 16 && empty; i++) {
+            const int x = (chroma_w - 1) * i / 15;
+            if (nv12) {
+                empty = zero(frame->data[1] + ptrdiff_t(y) * frame->linesize[1] + x * 2, 2);
+            } else {
+                empty = zero(frame->data[1] + ptrdiff_t(y) * frame->linesize[1] + x * bytes, bytes) &&
+                        zero(frame->data[2] + ptrdiff_t(y) * frame->linesize[2] + x * bytes, bytes);
+            }
+        }
+        if (!empty)
+            break;
+    }
+    return rows;
+}
+
+// Rift Play: cut the rows below the picture (the green band on 720p streams).
+// Has to run for every mapped frame, in the queue and in the direct path.
+static void riftTrimPadding(const AVFrame *frame, struct pl_frame *out_frame)
+{
+    const float w = fabsf(pl_rect_w(out_frame->crop));
+    const float h = fabsf(pl_rect_h(out_frame->crop));
+    if (w <= 0 || h <= 0)
+        return;
+    float keep = h;
+    // every Remote Play resolution is 16:9: anything taller is decoder padding
+    const float want_h = roundf(w * 9.0f / 16.0f);
+    if (h > want_h + 0.5f && h - want_h <= 128.0f)
+        keep = want_h;
+    const int empty = riftEmptyBottomRows(frame);
+    if (empty > 0 && empty < 128)
+        keep = qMin(keep, h - empty);
+    if (keep < h)
+        out_frame->crop.y1 = out_frame->crop.y0 + keep;
+
+    // one line per format change, so a log shows what the decoder delivers
+    static std::atomic<quint64> last{0};
+    const quint64 key = (quint64(frame->width) << 40) ^ (quint64(frame->height) << 24) ^ (quint64(frame->format) << 12) ^ quint64(empty);
+    if (last.exchange(key) != key) {
+        const char *fmt = av_get_pix_fmt_name(static_cast<AVPixelFormat>(frame->format));
+        qCInfo(chiakiGui) << "Decoded frame" << frame->width << "x" << frame->height << (fmt ? fmt : "?")
+                          << "stride" << frame->linesize[0] << "empty rows" << empty << "shown rows" << keep;
+    }
+}
+
 static bool map_frame(pl_gpu gpu, pl_tex *tex,
                       const struct pl_source_frame *src,
                       struct pl_frame *out_frame)
@@ -2231,17 +2296,7 @@ static bool map_frame(pl_gpu gpu, pl_tex *tex,
         av_frame_free(&frame);
         return false;
     }
-    // Rift Play: V4L2 decoders (Qualcomm Iris/Venus) hand out frames padded to
-    // their alignment (720p arrives as 1280x736 or more) without the crop, and the
-    // padding rows show up as a green band at the bottom. Every Remote Play
-    // resolution is 16:9, so trim anything taller than that.
-    {
-        const float w = fabsf(pl_rect_w(out_frame->crop));
-        const float h = fabsf(pl_rect_h(out_frame->crop));
-        const float want_h = roundf(w * 9.0f / 16.0f);
-        if (w > 0 && h > want_h + 0.5f && h - want_h <= 128.0f)
-            out_frame->crop.y1 = out_frame->crop.y0 + want_h;
-    }
+    riftTrimPadding(frame, out_frame);
     if (out_frame->num_planes <= 0) {
         qCInfo(chiakiGui) << "Mapped frame contains no planes, dropping";
         pl_unmap_avframe(gpu, out_frame);
@@ -6891,6 +6946,8 @@ void QmlMainWindow::render()
                 direct_frame = {};
                 if (backend && backend->zeroCopy())
                     backend->disableZeroCopy();
+            } else {
+                riftTrimPadding(incoming, &direct_frame);
             }
             av_frame_free(&incoming);
         }

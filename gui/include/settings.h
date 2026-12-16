@@ -495,6 +495,9 @@ class Settings : public QObject
 		void SetRiftPresetHome(int p)          { settings.setValue("settings/rift_preset_home", p); }
 		int GetRiftPresetAway() const          { return settings.value("settings/rift_preset_away", 3).toInt(); }
 		void SetRiftPresetAway(int p)          { settings.setValue("settings/rift_preset_away", p); }
+		// HDR10 stream (H.265 Main10), PS5 only
+		bool GetRiftHdr() const                { return settings.value("settings/rift_hdr", false).toBool(); }
+		void SetRiftHdr(bool on)               { settings.setValue("settings/rift_hdr", on); }
 		int GetXrStereoDepth() const           { return settings.value("settings/xr_stereo_depth", 40).toInt(); }
 		void SetXrStereoDepth(int depth)       { settings.setValue("settings/xr_stereo_depth", depth); }
 		bool GetAnimatedBackground() const;

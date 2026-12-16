@@ -1,4 +1,20 @@
-## Rift Play v0.6.0
+## Rift Play v0.6.1
+
+**Green band on 720p streams**
+- The earlier fix was in a code path the app doesn't use by default, so it never ran. Rows below the picture are now cut on every frame, whichever decoder is used.
+- The log now has one `Decoded frame` line with the size the decoder delivers and the rows that were cut. If you still see a band, please attach it to an issue.
+
+**HDR is back (experimental)**
+- New **HDR** switch in *Settings → Streaming*, off by default. PS5 only, and HDR has to be on in the PS5's settings. HDR streams are decoded on the CPU, because the hardware decoding path only handles 8-bit video.
+- The ARM build now includes gamescope's Vulkan layer, which HDR needs in Steam Game Mode. HDR on the Retroid Pocket 6 also depends on ArmadaOS, so update it first. On screens without HDR the picture is converted to SDR.
+
+Neither change has been confirmed on a Retroid Pocket 6 yet. If Game Mode misbehaves, add `DISABLE_GAMESCOPE_WSI=1 %command%` to Rift Play's launch options in Steam.
+
+Update: download `RiftPlay-aarch64.flatpak` and run `flatpak install --user -y RiftPlay-aarch64.flatpak`. Your consoles and settings are kept.
+
+---
+
+## Rift Play v0.6.0 (included)
 
 **Simple settings, made for the controller**
 - In the section list, use Up/Down to pick a section, **A** to open it and **B** to go back. B in the list closes the settings.

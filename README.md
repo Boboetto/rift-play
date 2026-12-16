@@ -41,6 +41,7 @@ Rift Play is a remote play client built specifically for that combination.
 | Home screen | list view | ✅ console-style launcher |
 | 120 Hz panels | FIFO or tearing | ✅ low-latency Mailbox presentation, no tearing |
 | OLED | — | ✅ true black theme · burn-in protection |
+| HDR in Game Mode on ARM | — | 🧪 experimental: gamescope layer included, 10-bit CPU decoding |
 | XR glasses | — | ✅ floating virtual screen · built-in VITURE head tracking (anchored / smooth follow) |
 | DualSense in Steam Game Mode | Steam's virtual pad only (no triggers, HD haptics, gyro, touchpad) | ✅ the real DualSense, every feature |
 | DualSense HD haptics over Bluetooth | rumble emulation | ✅ real voice-coil haptics |
@@ -57,6 +58,7 @@ Rift Play is a remote play client built specifically for that combination.
 - [x] PS button: Select+Start combo and edge-swipe touch quick bar (top or bottom, with Menu and Exit)
 - [x] 3D side-by-side for XR glasses (stereo depth for the virtual screen)
 - [x] DualSense: adaptive triggers, HD haptics over Bluetooth, gyro, touchpad and lightbar, in Game Mode too
+- [ ] HDR verified on the RP6 (experimental switch in Settings → Streaming)
 - [ ] AI 2D-to-3D depth conversion (research)
 - [x] 120 Hz presentation tuning for the RP6 panel
 - [x] OLED true black and burn-in protection

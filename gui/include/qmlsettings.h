@@ -100,6 +100,7 @@ class QmlSettings : public QObject
     Q_PROPERTY(int xrScreenSize READ xrScreenSize WRITE setXrScreenSize NOTIFY xrScreenSizeChanged)
     Q_PROPERTY(int xrScreenOffset READ xrScreenOffset WRITE setXrScreenOffset NOTIFY xrScreenOffsetChanged)
     Q_PROPERTY(int xrHeadTracking READ xrHeadTracking WRITE setXrHeadTracking NOTIFY xrHeadTrackingChanged)
+    Q_PROPERTY(bool riftHdr READ riftHdr WRITE setRiftHdr NOTIFY riftHdrChanged)
     Q_PROPERTY(int riftPresetHome READ riftPresetHome WRITE setRiftPresetHome NOTIFY riftPresetHomeChanged)
     Q_PROPERTY(int riftPresetAway READ riftPresetAway WRITE setRiftPresetAway NOTIFY riftPresetAwayChanged)
     Q_PROPERTY(bool xrStereo READ xrStereo WRITE setXrStereo NOTIFY xrStereoChanged)
@@ -606,6 +607,8 @@ public:
     void setXrScreenOffset(int value);
     int xrHeadTracking() const;
     void setXrHeadTracking(int value);
+    bool riftHdr() const { return settings->GetRiftHdr(); }
+    void setRiftHdr(bool on) { settings->SetRiftHdr(on); emit riftHdrChanged(); }
     int riftPresetHome() const { return settings->GetRiftPresetHome(); }
     void setRiftPresetHome(int p) { settings->SetRiftPresetHome(p); emit riftPresetHomeChanged(); }
     int riftPresetAway() const { return settings->GetRiftPresetAway(); }
@@ -753,6 +756,7 @@ signals:
     void xrScreenOffsetChanged();
     void xrHeadTrackingChanged();
     void xrStereoChanged();
+    void riftHdrChanged();
     void riftPresetHomeChanged();
     void riftPresetAwayChanged();
     void xrStereoDepthChanged();
