@@ -164,6 +164,8 @@ contributors, itself based on [Chiaki](https://git.sr.ht/~thestr4ng3r/chiaki) by
 All the hard work on the Remote Play protocol is theirs. The original README is kept in
 [`README.chiaki-ng.md`](README.chiaki-ng.md).
 
+Rift Play is developed with the help of [Claude Code](https://claude.com/claude-code).
+
 Licensed under the **GNU Affero General Public License v3.0** — see [`COPYING`](COPYING) and [`LICENSES/`](LICENSES).
 
 Rift Play is not affiliated with, endorsed by, or connected to Sony Interactive Entertainment,
